@@ -32,4 +32,4 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 [tool.vercel]
-entrypoint = "tradingai.api:app"
+entrypoint = "src.tradingai.api:app"
