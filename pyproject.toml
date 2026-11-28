@@ -31,3 +31,5 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+[tool.vercel]
+entrypoint = "tradingai.api:app"
