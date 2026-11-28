@@ -1,0 +1,9 @@
+
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/tradingai/api.py": {
+      "excludeFiles": "{tests/**,docs/**,**/__pycache__/**,**/*.pyc,src/tradingai.egg-info/**}"
+    }
+  }
+}
