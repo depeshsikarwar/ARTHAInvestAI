@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -73,7 +74,8 @@ app = FastAPI(
     version="0.2.0",
 )
 
-data_service = MarketDataService(db_path=ROOT_DIR / "data" / "market_cache.duckdb")
+_cache_path = Path("/tmp/market_cache.duckdb") if os.getenv("VERCEL") else (ROOT_DIR / "data" / "market_cache.duckdb")
+data_service = MarketDataService(db_path=_cache_path)
 orchestrator = ArthaOrchestrator(data_service=data_service)
 risk_guardian = RiskGuardian()
 

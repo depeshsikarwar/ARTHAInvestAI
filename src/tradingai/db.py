@@ -28,6 +28,8 @@ def _default_db_url() -> str:
     env_url = os.getenv("ARTHA_DATABASE_URL")
     if env_url:
         return env_url
+    if os.getenv("VERCEL"):
+        return "sqlite:////tmp/artha.db"
     db_path = Path(__file__).resolve().parents[2] / "data" / "artha.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     return f"sqlite:///{db_path}"
