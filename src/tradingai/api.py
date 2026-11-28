@@ -1048,5 +1048,6 @@ if STATIC_DIR.exists():
 
 
 @app.get("/")
+@app.get("/api/index")
 def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
