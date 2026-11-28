@@ -1,0 +1,1606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARTHA — Financial Intelligence That Speaks Human</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Unified Navigation Bar -->
+  <header class="bg-[#0b132b] text-white sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <button onclick="switchTab('home')" class="text-xl font-bold tracking-tight text-emerald-400">ARTHA</button>
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 border border-amber-400/30 hidden sm:inline">
+          Paper Only
+        </span>
+      </div>
+
+      <!-- Global Stock, Index & Strategy Search -->
+      <div class="relative flex-1 max-w-md">
+        <label for="globalSearchInput" class="sr-only">Search stocks, indices, or strategies</label>
+        <input id="globalSearchInput" oninput="handleGlobalSearch()" onfocus="handleGlobalSearch()" type="text"
+          placeholder="Search stocks, NIFTY 50, or strategies..."
+          class="w-full rounded-lg bg-slate-800/90 border border-slate-700 px-3.5 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div id="globalSearchResults" class="hidden absolute left-0 right-0 mt-1 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 max-h-80 overflow-y-auto z-50 text-xs"></div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Beginner / Advanced Mode Switch -->
+        <div class="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700" role="group" aria-label="Experience Mode">
+          <button id="modeBeginnerBtn" onclick="setMode('beginner')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition">Beginner</button>
+          <button id="modeAdvancedBtn" onclick="setMode('advanced')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition">Advanced</button>
+        </div>
+
+        <button onclick="switchTab('paper')" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200" title="Notifications &amp; Safety Alerts" aria-label="Notifications">
+          🔔 <span id="notifCount" class="text-emerald-400 font-semibold">0</span>
+        </button>
+
+        <button id="killSwitchBtn" onclick="toggleKillSwitch()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+          Safety Pause: OFF
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Unified Navigation -->
+    <nav class="max-w-7xl mx-auto px-4 flex gap-1 border-t border-slate-800/80 text-xs sm:text-sm overflow-x-auto" aria-label="Main Navigation">
+      <button onclick="switchTab('home')" id="tab-home" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-emerald-400 text-white whitespace-nowrap">Overview</button>
+      <button onclick="switchTab('gainers')" id="tab-gainers" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Top Gainers</button>
+      <button onclick="switchTab('losers')" id="tab-losers" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Top Losers</button>
+      <button onclick="switchTab('markets')" id="tab-markets" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Markets</button>
+      <button onclick="switchTab('strategies')" id="tab-strategies" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Stock Screener</button>
+      <button onclick="switchTab('ai')" id="tab-ai" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">AI Studio</button>
+      <button onclick="switchTab('paper')" id="tab-paper" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Portfolio</button>
+      <button onclick="switchTab('learn')" id="tab-learn" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Learn</button>
+    </nav>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- TAB 1: FRIENDLY HOME DASHBOARD -->
+    <section id="view-home" class="space-y-6">
+      <!-- Welcome & Quick Actions -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="space-y-1">
+          <h1 class="text-2xl font-bold text-slate-900">Welcome to ARTHA!</h1>
+          <p class="text-slate-600 text-sm">Describe any investing idea in plain English. We'll help you build clear rules, test them on past market data, check risks, and practice with virtual paper money.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+          <button onclick="openAiWithPrompt('I want to create a trading strategy.')" class="text-left p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-50 transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="font-semibold text-emerald-900 text-sm">Create a Strategy</div>
+            <div class="text-xs text-emerald-700 mt-1">Step-by-step guided builder in plain English</div>
+          </button>
+          <button onclick="switchTab('ai')" class="text-left p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="font-semibold text-slate-900 text-sm">Talk to ARTHA AI</div>
+            <div class="text-xs text-slate-600 mt-1">Ask questions like "Explain RSI in simple words"</div>
+          </button>
+          <button onclick="openAiWithPrompt('Can you explain my portfolio?')" class="text-left p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="font-semibold text-slate-900 text-sm">Understand My Portfolio</div>
+            <div class="text-xs text-slate-600 mt-1">See your virtual cash, holdings &amp; risk</div>
+          </button>
+          <button onclick="switchTab('learn')" class="text-left p-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <div class="font-semibold text-slate-900 text-sm">Learn Investing Basics</div>
+            <div class="text-xs text-slate-600 mt-1">Short, jargon-free lessons with examples</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Market Overview -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-semibold text-slate-900">Indian Market Overview</h2>
+          <span id="marketStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">Loading...</span>
+        </div>
+        <div id="marketCards" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+        <p id="marketUpdated" class="text-xs text-slate-500"></p>
+      </div>
+
+      <!-- My Activity -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+          <h2 class="text-base font-semibold text-slate-900">My Virtual Portfolio</h2>
+          <div id="homePortfolioSummary" class="text-sm text-slate-600">Loading...</div>
+          <button onclick="switchTab('paper')" class="text-xs font-medium text-emerald-700 hover:underline">Open Paper Portfolio →</button>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-base font-semibold text-slate-900">Recent Strategies &amp; Screener</h2>
+            <button onclick="createNewStrategy()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">+ Create Strategy</button>
+          </div>
+          <input id="homeStratSearch" oninput="renderHomeStrategies()" type="text" placeholder="Search strategies..." class="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div id="homeStrategiesList" class="text-sm text-slate-600 space-y-2">No strategies yet. Click "+ Create Strategy" or talk to ARTHA AI!</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: DEDICATED STOCK EXPLORER -->
+    <section id="view-stock" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 id="stockTitle" class="text-2xl font-bold text-slate-900">Company</h1>
+            <span id="stockBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200"></span>
+          </div>
+          <p id="stockSub" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="text-right mr-3">
+            <div id="stockPrice" class="text-2xl font-bold text-slate-900">₹0</div>
+            <div id="stockChange" class="text-xs font-semibold"></div>
+          </div>
+          <button id="stockWatchlistBtn" onclick="toggleStockWatchlist()" class="px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium">★ Watchlist</button>
+          <button onclick="createStrategyForStock()" class="px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-medium">Create Strategy</button>
+          <button onclick="analyzeStockWithAi()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">Ask ARTHA AI</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- CENTER: Interactive Historical Chart -->
+        <div class="lg:col-span-8 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap gap-1 text-xs" id="stockRangeBtns">
+              <button onclick="loadStockChart('1D')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">1D</button>
+              <button onclick="loadStockChart('1W')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">1W</button>
+              <button onclick="loadStockChart('1M')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">1M</button>
+              <button onclick="loadStockChart('3M')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">3M</button>
+              <button onclick="loadStockChart('6M')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">6M</button>
+              <button onclick="loadStockChart('1Y')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">1Y</button>
+              <button onclick="loadStockChart('2Y')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">2Y</button>
+              <button onclick="loadStockChart('5Y')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">5Y</button>
+              <button onclick="loadStockChart('MAX')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">MAX</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs flex items-center gap-1"><input type="checkbox" id="overlaySma20" onchange="renderStockChart()" /> SMA 20</label>
+              <label class="text-xs flex items-center gap-1"><input type="checkbox" id="overlayEma50" onchange="renderStockChart()" /> EMA 50</label>
+              <select id="stockChartType" onchange="renderStockChart()" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs">
+                <option value="candlestick">Candlestick</option>
+                <option value="area">Area</option>
+                <option value="line">Line</option>
+              </select>
+            </div>
+          </div>
+          <div id="stockMainChart" class="w-full h-80 border border-slate-100 rounded-xl"></div>
+          <div id="stockChartMeta" class="text-[11px] text-slate-500 flex flex-wrap justify-between gap-2"></div>
+        </div>
+
+        <!-- RIGHT: Paper Order Ticket & Market Depth -->
+        <div class="lg:col-span-4 space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+            <h2 class="font-semibold text-slate-900 text-sm">Paper Order Ticket (Simulated)</h2>
+            <form onsubmit="submitStockPaperOrder(event)" class="space-y-3 text-xs">
+              <div class="grid grid-cols-2 gap-2">
+                <select id="ticketSide" class="rounded-lg border border-slate-300 px-2.5 py-2 font-semibold">
+                  <option value="BUY">BUY</option>
+                  <option value="SELL">SELL</option>
+                </select>
+                <select id="ticketType" onchange="toggleLimitInput()" class="rounded-lg border border-slate-300 px-2.5 py-2">
+                  <option value="MARKET">Market</option>
+                  <option value="LIMIT">Limit</option>
+                  <option value="SL">Stop-Loss (SL)</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-slate-500 mb-1" for="ticketQty">Quantity</label>
+                  <input id="ticketQty" type="number" min="1" value="5" oninput="updateTicketEstimate()" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" required />
+                </div>
+                <div>
+                  <label class="block text-slate-500 mb-1" for="ticketProduct">Product</label>
+                  <select id="ticketProduct" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5">
+                    <option value="delivery">Delivery (CNC)</option>
+                    <option value="intraday">Intraday (MIS)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="ticketLimitBox" class="hidden">
+                <label class="block text-slate-500 mb-1" for="ticketLimitPrice">Limit / Trigger Price (₹)</label>
+                <input id="ticketLimitPrice" type="number" step="0.05" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+              </div>
+              <div id="ticketEstimate" class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700"></div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Review &amp; Place Paper Order</button>
+            </form>
+            <div id="ticketFeedback" class="text-xs"></div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+            <h2 class="font-semibold text-slate-900 text-sm">Market Depth (Order Book)</h2>
+            <p id="stockDepthNotice" class="text-xs text-slate-500"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- BELOW: Overview, Technicals, Financials, News -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="flex gap-2 border-b border-slate-200 pb-2 text-xs overflow-x-auto">
+          <button onclick="switchStockSubTab('overview')" class="px-3 py-1.5 rounded-lg bg-slate-100 font-medium">Overview &amp; Performance</button>
+          <button onclick="switchStockSubTab('technicals')" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium">Technical Analysis</button>
+          <button onclick="switchStockSubTab('financials')" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium">Financials</button>
+          <button onclick="switchStockSubTab('news')" class="px-3 py-1.5 rounded-lg hover:bg-slate-100 font-medium">News</button>
+        </div>
+        <div id="stockSubOverview" class="space-y-4 text-xs"></div>
+        <div id="stockSubTechnicals" class="hidden space-y-3 text-xs"></div>
+        <div id="stockSubFinancials" class="hidden text-xs text-slate-600"></div>
+        <div id="stockSubNews" class="hidden text-xs text-slate-600"></div>
+      </div>
+    </section>
+
+    <!-- TAB: TOP GAINERS / TOP LOSERS -->
+    <section id="view-movers" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 id="moversTitle" class="text-xl font-bold text-slate-900">Top Gainers</h1>
+            <p id="moversDisclaimer" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+          <button onclick="askAiAboutMovers()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">
+            Ask ARTHA AI About These Movers
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <select id="moversUniverse" onchange="loadMovers()" class="rounded-lg border border-slate-300 px-3 py-2">
+            <option value="ALL">Universe: All Supported NSE</option>
+            <option value="NIFTY50">NIFTY 50</option>
+            <option value="NIFTY100">NIFTY 100</option>
+            <option value="NIFTY500">NIFTY 500</option>
+            <option value="BSE">BSE</option>
+            <option value="WATCHLIST">My Watchlist</option>
+          </select>
+          <select id="moversTimeframe" onchange="loadMovers()" class="rounded-lg border border-slate-300 px-3 py-2">
+            <option value="1d">Timeframe: 1 Day</option>
+            <option value="1w">Timeframe: 1 Week</option>
+            <option value="1m">Timeframe: 1 Month</option>
+          </select>
+          <select id="moversSort" onchange="loadMovers()" class="rounded-lg border border-slate-300 px-3 py-2">
+            <option value="pct">Sort: Highest % Move</option>
+            <option value="abs">Sort: Highest ₹ Change</option>
+            <option value="volume">Sort: Trading Volume</option>
+          </select>
+        </div>
+
+        <div id="moversTableBox" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB: MARKETS DASHBOARD -->
+    <section id="view-markets" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h1 class="text-xl font-bold text-slate-900">Indian Market Dashboard</h1>
+          <span id="marketsStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200"></span>
+        </div>
+        <div id="marketsIndicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div id="marketsIndexChart" class="w-full h-60 border border-slate-200 rounded-xl"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+          <h2 class="text-base font-semibold text-slate-900">Market Breadth</h2>
+          <div id="marketsBreadthBox" class="text-sm text-slate-700 space-y-2"></div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+          <h2 class="text-base font-semibold text-slate-900">Sector Performance</h2>
+          <div id="marketsSectorsGrid" class="grid grid-cols-2 gap-2.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1B: INTERACTIVE STRATEGIES & DYNAMIC STOCK SCREENER -->
+    <section id="view-strategies" class="hidden space-y-6">
+      <!-- Top Strategy Cards Bar -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-lg font-bold text-slate-900">Interactive Strategies &amp; Dynamic Stock Screener</h1>
+            <p class="text-xs text-slate-500">Select any strategy to edit its rules, version history, and see which NSE companies match right now.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="stratSearchInput" oninput="renderStrategyCards()" type="text" placeholder="Search strategies..." class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button onclick="createNewStrategy()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">+ Create Strategy</button>
+          </div>
+        </div>
+        <div id="strategyCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Split View: LEFT Editor | RIGHT Matching Companies -->
+      <div id="strategyWorkspace" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- LEFT: Strategy Editor & Versioning -->
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <input id="editorName" type="text" class="font-semibold text-slate-900 text-base border-b border-transparent focus:border-emerald-500 focus:outline-none flex-1" aria-label="Strategy Name" />
+            <select id="editorStatus" class="rounded-lg border border-slate-300 px-2 py-1 text-xs">
+              <option value="active">Active</option>
+              <option value="draft">Draft</option>
+              <option value="paused">Paused</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="flex items-center gap-1.5">
+              <span class="text-slate-600">Combine rules with:</span>
+              <select id="editorLogic" onchange="scheduleAutoScreen()" class="rounded-lg border border-slate-300 px-2 py-1 font-medium">
+                <option value="AND">ALL must match (AND)</option>
+                <option value="OR">ANY can match (OR)</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-1.5">
+              <span class="text-slate-600">Screen:</span>
+              <select id="editorScope" onchange="scheduleAutoScreen()" class="rounded-lg border border-slate-300 px-2 py-1">
+                <option value="all_nse">All Supported NSE Stocks</option>
+                <option value="universe">Strategy Universe Only</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Conditions</h2>
+              <button type="button" onclick="addCondition()" class="text-xs font-medium text-emerald-700 hover:underline">+ Add Condition</button>
+            </div>
+            <div id="conditionsList" class="space-y-2.5"></div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
+            <button type="button" onclick="runScreenerNow()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">Run Screener</button>
+            <button type="button" onclick="saveStrategyVersion()" class="px-3.5 py-2 rounded-xl bg-[#0b132b] hover:bg-slate-800 text-white text-xs font-medium">Save New Version</button>
+            <button type="button" onclick="backtestActiveStrategy()" class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-medium">Run Backtest</button>
+          </div>
+          <div id="editorFeedback" class="text-xs text-slate-600"></div>
+
+          <!-- Version History -->
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <h3 class="text-xs font-semibold text-slate-600">Version History</h3>
+            <div id="versionHistoryList" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Dynamic Matching Companies -->
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Matching Companies</h2>
+              <p id="screenerMeta" class="text-xs text-slate-500">Select or edit a strategy to evaluate NSE stocks.</p>
+            </div>
+            <span id="screenerFreshness" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">End-of-day / Cached</span>
+          </div>
+
+          <!-- Filters & Sort -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <input id="matchFilterText" oninput="renderMatchingTable()" type="text" placeholder="Filter company or symbol..." class="rounded-lg border border-slate-300 px-2.5 py-1.5" />
+            <select id="matchFilterSector" onchange="renderMatchingTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5">
+              <option value="">All Sectors</option>
+            </select>
+            <select id="matchSortBy" onchange="renderMatchingTable()" class="rounded-lg border border-slate-300 px-2.5 py-1.5">
+              <option value="symbol">Sort: Symbol</option>
+              <option value="price_desc">Sort: Price (High → Low)</option>
+              <option value="chg_desc">Sort: % Change (High → Low)</option>
+              <option value="rsi_asc">Sort: RSI(14) (Low → High)</option>
+            </select>
+          </div>
+
+          <div id="screenerResultsBox" class="overflow-x-auto">
+            <div class="text-sm text-slate-500 py-8 text-center">Click "Run Screener" or edit any condition to see matching companies.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Company Detail Modal -->
+    <div id="companyModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalCompanyTitle">
+      <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 id="modalCompanyTitle" class="text-lg font-bold text-slate-900">Company</h3>
+            <p id="modalCompanySub" class="text-xs text-slate-500"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="modalWatchlistBtn" onclick="toggleModalWatchlist()" class="px-3 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-medium">★ Watchlist</button>
+            <button onclick="analyzeModalCompany()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-medium">Analyze with AI</button>
+            <button onclick="closeCompanyModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium">Close</button>
+          </div>
+        </div>
+        <div id="modalCompanyChart" class="w-full h-56 border border-slate-200 rounded-xl"></div>
+        <div id="modalCompanyIndicators" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        <div class="space-y-1.5">
+          <h4 class="text-xs font-semibold text-slate-700">Why This Company Matched</h4>
+          <ul id="modalCompanyConditions" class="space-y-1 text-xs"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: CONVERSATIONAL ARTHA AI & STRATEGY STUDIO -->
+    <section id="view-ai" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left: Conversational Assistant -->
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col h-[560px]">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 class="font-semibold text-slate-900 text-sm">ARTHA AI Assistant</h2>
+              <p class="text-xs text-slate-500">Ask anything or describe a strategy idea</p>
+            </div>
+            <button onclick="resetChat()" class="text-xs text-slate-500 hover:text-slate-800">New Chat</button>
+          </div>
+
+          <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-3 text-sm"></div>
+
+          <div id="chatOptions" class="px-4 pb-2 flex flex-wrap gap-1.5"></div>
+
+          <form onsubmit="sendChat(event)" class="p-3 border-t border-slate-200 flex gap-2">
+            <label for="chatInput" class="sr-only">Message ARTHA AI</label>
+            <input id="chatInput" type="text" placeholder="Type a question or strategy idea..." class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition">Send</button>
+          </form>
+        </div>
+
+        <!-- Right: Interactive Strategy Card & Results -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Interactive Strategy Card -->
+          <div id="strategyCard" class="hidden bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold text-slate-900">Your Strategy Plan (Transparent &amp; Editable)</h3>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">White-Box Rules</span>
+            </div>
+            <div id="strategyPlainSummary" class="text-sm text-slate-700 bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-1"></div>
+
+            <!-- Editable Simple Parameters -->
+            <div class="grid grid-cols-3 gap-3 text-xs">
+              <div>
+                <label class="block text-slate-600 mb-1" for="editCapital">Simulated Capital (₹)</label>
+                <input id="editCapital" type="number" min="1000" step="1000" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block text-slate-600 mb-1" for="editSl">Stop-Loss (%)</label>
+                <input id="editSl" type="number" min="0.5" max="50" step="0.5" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+              </div>
+              <div>
+                <label class="block text-slate-600 mb-1" for="editTp">Profit Target (%)</label>
+                <input id="editTp" type="number" min="1" max="200" step="0.5" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button onclick="runGuidedBacktest()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium">
+                Test This Strategy on Past Data
+              </button>
+            </div>
+
+            <!-- Advanced Only: Raw DSL JSON -->
+            <div class="advanced-only hidden pt-2 border-t border-slate-200">
+              <div class="text-xs font-semibold text-slate-600 mb-1">Technical Strategy DSL (JSON)</div>
+              <pre id="dslJson" class="text-xs font-mono bg-slate-900 text-emerald-300 rounded-xl p-3 max-h-44 overflow-auto"></pre>
+            </div>
+          </div>
+
+          <!-- Empty State before testing -->
+          <div id="resultsPlaceholder" class="bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center text-sm text-slate-500">
+            Describe a strategy in the chat on the left (or click a suggested option) to see your strategy plan, plain-English backtest results, and risk check here.
+          </div>
+
+          <!-- Backtest & Risk Results -->
+          <div id="resultsPanel" class="hidden space-y-5">
+            <!-- Plain-English Backtest Explanation -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+              <h3 class="font-semibold text-slate-900">How Your Strategy Performed in Past Testing</h3>
+              <p id="plainBacktestText" class="text-sm text-slate-700 leading-relaxed"></p>
+              <div id="simpleMetricsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1"></div>
+              <p class="text-xs text-slate-500">Note: Includes estimated Indian brokerage, STT, stamp duty, and GST. Historical testing never guarantees future returns.</p>
+            </div>
+
+            <!-- Chart with Plain-English Caption -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-semibold text-slate-900 text-sm">Simulated Portfolio Value Over Time</h3>
+                <span class="text-xs text-slate-500">Hover over the line to inspect exact dates and ₹ values</span>
+              </div>
+              <p class="text-xs text-slate-600">This line shows how your simulated portfolio value changed over time, including both gains and declines.</p>
+              <div id="equityChart" class="w-full h-64"></div>
+            </div>
+
+            <!-- Human-Friendly Risk Explanation -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-semibold text-slate-900">Risk Check &amp; Strategy Doctor</h3>
+                <span id="humanRiskBadge" class="text-xs px-2.5 py-0.5 rounded-full font-medium"></span>
+              </div>
+              <ul id="humanRiskReasons" class="list-disc pl-5 text-sm text-slate-700 space-y-1"></ul>
+              <div id="humanRiskImprove" class="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200"></div>
+            </div>
+
+            <!-- Advanced Mode Metrics -->
+            <div class="advanced-only hidden bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+              <h3 class="font-semibold text-slate-900 text-sm">Quantitative Metrics (Advanced Mode)</h3>
+              <div id="advancedMetricsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+              <div id="wfSummary" class="text-xs text-slate-600 pt-2 border-t border-slate-200"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PAPER PORTFOLIO & SAFETY CENTER -->
+    <section id="view-paper" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-semibold text-slate-900">Paper Trading Portfolio (Virtual Money)</h2>
+              <p class="text-xs text-slate-500">Practice buying and selling NSE stocks with zero real financial risk.</p>
+            </div>
+            <button onclick="resetPaper()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs hover:bg-slate-100">Reset to ₹1,00,000</button>
+          </div>
+
+          <div id="paperSummaryCards" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+          <form onsubmit="submitPaperOrder(event)" class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 pt-3 border-t border-slate-200">
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1" for="paperSym">Stock</label>
+              <input id="paperSym" value="TCS" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs uppercase" required />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1" for="paperSide">Action</label>
+              <select id="paperSide" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                <option value="BUY">Buy</option>
+                <option value="SELL">Sell</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1" for="paperQty">Shares</label>
+              <input id="paperQty" type="number" value="5" min="1" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" required />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1" for="paperSl">Stop-Loss %</label>
+              <input id="paperSl" type="number" step="0.5" value="3.0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-600 mb-1" for="paperTp">Target %</label>
+              <input id="paperTp" type="number" step="0.5" value="8.0" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium py-2">Simulate Order</button>
+            </div>
+          </form>
+
+          <div id="paperOrderFeedback" class="text-xs"></div>
+          <div id="paperPositions" class="text-xs text-slate-700"></div>
+        </div>
+
+        <!-- Friendly Safety / Risk Guardian Card -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-3">
+          <h2 class="text-base font-semibold text-slate-900">Safety Rules (Risk Guardian)</h2>
+          <p class="text-xs text-slate-600">ARTHA automatically checks every simulated order against your safety limits so one big bet cannot wipe out your account.</p>
+          <div id="riskLimitsBox" class="text-xs space-y-1.5 text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+          <h3 class="text-xs font-semibold text-slate-700 pt-2">Recent Safety Checks</h3>
+          <div id="riskDecisions" class="space-y-2 text-xs max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LEARN BASICS -->
+    <section id="view-learn" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+        <h2 class="text-xl font-bold text-slate-900">Personal Finance Learning Companion</h2>
+        <p class="text-sm text-slate-600 mt-1">Plain-English guides with real-world examples and common mistakes to avoid.</p>
+      </div>
+      <div id="learnGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+  </main>
+
+  <script>
+    let appMode = "beginner";
+    let chatContext = {};
+    let currentDsl = null;
+    let killSwitch = false;
+
+    const METRIC_HELP = {
+      sharpe: "Sharpe Ratio measures return earned per unit of ups and downs (volatility). Above 1.0 is generally considered decent.",
+      sortino: "Sortino Ratio is like Sharpe, but only penalizes harmful downward drops—not upward gains.",
+      profit_factor: "Profit Factor is Total Winning ₹ divided by Total Losing ₹. Above 1.5 means winners meaningfully outweigh losers.",
+      cagr: "CAGR is the smoothed yearly growth rate over the test period."
+    };
+
+    function setMode(mode) {
+      appMode = mode;
+      const isAdv = mode === "advanced";
+      document.getElementById("modeBeginnerBtn").className = isAdv
+        ? "px-3 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition"
+        : "px-3 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition";
+      document.getElementById("modeAdvancedBtn").className = isAdv
+        ? "px-3 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition"
+        : "px-3 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition";
+      document.querySelectorAll(".advanced-only").forEach(el => {
+        el.classList.toggle("hidden", !isAdv);
+      });
+    }
+
+    let activeMoversDirection = "gainers";
+    let lastMoversData = null;
+    let activeCompanyDetail = null;
+    let watchlistSet = new Set();
+
+    function switchTab(tab) {
+      const isMovers = tab === "gainers" || tab === "losers";
+      ["home", "markets", "strategies", "ai", "paper", "learn", "stock"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+      });
+      document.getElementById("view-movers").classList.toggle("hidden", !isMovers);
+
+      ["home", "gainers", "losers", "markets", "strategies", "ai", "paper", "learn"].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (!btn) return;
+        btn.classList.toggle("border-emerald-400", t === tab);
+        btn.classList.toggle("text-white", t === tab);
+        btn.classList.toggle("border-transparent", t !== tab);
+        btn.classList.toggle("text-slate-300", t !== tab);
+      });
+
+      if (tab === "strategies") loadStrategies();
+      if (isMovers) {
+        activeMoversDirection = tab;
+        loadMovers();
+      }
+      if (tab === "markets") loadMarketsDashboard();
+    }
+
+    async function handleGlobalSearch() {
+      const q = document.getElementById("globalSearchInput").value.trim();
+      const box = document.getElementById("globalSearchResults");
+      if (!q) {
+        box.classList.add("hidden");
+        return;
+      }
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+      const data = await res.json();
+      const items = [];
+      data.stocks.forEach(s => {
+        items.push(`<button onclick="document.getElementById('globalSearchResults').classList.add('hidden'); openCompanyDetail('${s.symbol}')" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex justify-between"><span><strong>${s.symbol}</strong> · ${s.company_name}</span><span class="text-slate-400">${s.sector}</span></button>`);
+      });
+      data.indices.forEach(i => {
+        items.push(`<button onclick="document.getElementById('globalSearchResults').classList.add('hidden'); switchTab('markets')" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex justify-between"><span><strong>${i.name}</strong></span><span class="text-emerald-700">Index</span></button>`);
+      });
+      data.strategies.forEach(st => {
+        items.push(`<button onclick="document.getElementById('globalSearchResults').classList.add('hidden'); openStrategyInScreener(${st.id})" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex justify-between"><span><strong>${st.name}</strong> (v${st.version})</span><span class="text-sky-700">Strategy</span></button>`);
+      });
+      box.innerHTML = items.length ? items.join("") : "<div class='px-3 py-2 text-slate-500'>No matching stocks, indices, or strategies.</div>";
+      box.classList.remove("hidden");
+    }
+
+    async function loadMovers() {
+      const universe = document.getElementById("moversUniverse").value;
+      const timeframe = document.getElementById("moversTimeframe").value;
+      const sortBy = document.getElementById("moversSort").value;
+      document.getElementById("moversTitle").textContent = activeMoversDirection === "gainers" ? "Top Gainers" : "Top Losers";
+      const res = await fetch(`/api/markets/movers?direction=${activeMoversDirection}&universe=${universe}&timeframe=${timeframe}&sort_by=${sortBy}`);
+      const data = await res.json();
+      lastMoversData = data;
+      document.getElementById("moversDisclaimer").textContent = `${data.disclaimer} (${data.data_freshness})`;
+
+      const box = document.getElementById("moversTableBox");
+      if (!data.items.length) {
+        box.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">No ${activeMoversDirection} found for this universe and timeframe.</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <table class="w-full text-xs text-left">
+          <thead class="text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-2 pr-3">Company</th>
+              <th class="py-2 pr-3">Exchange</th>
+              <th class="py-2 pr-3">Price (₹)</th>
+              <th class="py-2 pr-3">Change (₹)</th>
+              <th class="py-2 pr-3">% Change</th>
+              <th class="py-2 pr-3">Volume</th>
+              <th class="py-2">As Of</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${data.items.map(it => `
+              <tr onclick="openCompanyDetail('${it.symbol}')" class="hover:bg-slate-50 cursor-pointer">
+                <td class="py-2 pr-3"><div class="font-semibold text-slate-900">${it.symbol}</div><div class="text-[11px] text-slate-500">${it.company_name}</div></td>
+                <td class="py-2 pr-3 text-slate-600">${it.exchange}</td>
+                <td class="py-2 pr-3 font-medium">₹${it.latest_price.toLocaleString("en-IN")}</td>
+                <td class="py-2 pr-3">${it.abs_change >= 0 ? "+" : ""}${it.abs_change}</td>
+                <td class="py-2 pr-3 font-semibold ${it.pct_change >= 0 ? "text-emerald-700" : "text-rose-700"}">${it.pct_change >= 0 ? "▲" : "▼"} ${Math.abs(it.pct_change)}%</td>
+                <td class="py-2 pr-3 text-slate-600">${it.volume.toLocaleString("en-IN")}</td>
+                <td class="py-2 text-slate-500">${it.data_timestamp}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function askAiAboutMovers() {
+      if (!lastMoversData) return;
+      chatContext = { page: activeMoversDirection === "gainers" ? "top_gainers" : "top_losers", page_data: lastMoversData };
+      switchTab("ai");
+      sendChatMessage(activeMoversDirection === "gainers" ? "Explain why these companies have moved up." : "Help me understand these price declines.");
+    }
+
+    async function loadMarketsDashboard() {
+      const res = await fetch("/api/markets/dashboard");
+      const data = await res.json();
+      document.getElementById("marketsStatusBadge").textContent = data.market_status;
+      document.getElementById("marketsIndicesGrid").innerHTML = data.indices.map(idx => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-900 text-sm">${idx.name}</span>
+            <span class="text-xs font-medium px-2 py-0.5 rounded ${idx.change_pct >= 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">${idx.change_pct >= 0 ? "▲" : "▼"} ${Math.abs(idx.change_pct)}%</span>
+          </div>
+          <div class="text-lg font-bold text-slate-900 mt-1">${idx.close.toLocaleString("en-IN")}</div>
+          <div class="text-[11px] text-slate-500 mt-1">As of ${idx.as_of}</div>
+        </div>
+      `).join("");
+
+      const b = data.breadth;
+      document.getElementById("marketsBreadthBox").innerHTML = `
+        <div>Evaluated <strong>${b.total}</strong> NSE stocks:</div>
+        <div class="flex gap-3 text-xs">
+          <span class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-medium">▲ Advancing: ${b.advancing}</span>
+          <span class="px-2.5 py-1 rounded bg-rose-100 text-rose-800 font-medium">▼ Declining: ${b.declining}</span>
+          <span class="px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium">• Unchanged: ${b.unchanged}</span>
+        </div>
+      `;
+      document.getElementById("marketsSectorsGrid").innerHTML = data.sectors.map(s => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex justify-between items-center">
+          <span class="font-medium text-slate-800">${s.sector}</span>
+          <span class="font-semibold ${s.avg_change_pct >= 0 ? "text-emerald-700" : "text-rose-700"}">${s.avg_change_pct >= 0 ? "+" : ""}${s.avg_change_pct}%</span>
+        </div>
+      `).join("");
+
+      if (data.indices.length && data.indices[0].bars?.length) {
+        const cBox = document.getElementById("marketsIndexChart");
+        cBox.innerHTML = "";
+        const chart = LightweightCharts.createChart(cBox, { layout: { background: { color: "#ffffff" }, textColor: "#475569" }, width: cBox.clientWidth, height: 230 });
+        const s = chart.addAreaSeries({ lineColor: "#059669", topColor: "rgba(5,150,105,0.25)", bottomColor: "rgba(5,150,105,0.02)" });
+        s.setData(data.indices[0].bars.map(bar => ({ time: bar.date, value: bar.close })));
+        chart.timeScale().fitContent();
+      }
+    }
+
+    function openAiWithPrompt(promptText) {
+      switchTab("ai");
+      sendChatMessage(promptText);
+    }
+
+    function addBubble(sender, text) {
+      const box = document.getElementById("chatMessages");
+      const isUser = sender === "user";
+      const formatted = text
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\n/g, "<br>");
+      box.innerHTML += `
+        <div class="flex ${isUser ? "justify-end" : "justify-start"}">
+          <div class="max-w-[85%] rounded-2xl px-4 py-2.5 ${isUser ? "bg-[#0b132b] text-white" : "bg-slate-100 text-slate-800 border border-slate-200"}">
+            ${formatted}
+          </div>
+        </div>
+      `;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderChatOptions(options) {
+      const box = document.getElementById("chatOptions");
+      box.innerHTML = (options || []).map(opt => `
+        <button type="button" onclick="handleOptionClick('${opt.replace(/'/g, "\\'")}')"
+          class="text-xs px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">
+          ${opt}
+        </button>
+      `).join("");
+    }
+
+    function handleOptionClick(opt) {
+      if (opt === "Test This Strategy") {
+        runGuidedBacktest();
+        return;
+      }
+      if (opt === "Go to Paper Portfolio") {
+        switchTab("paper");
+        return;
+      }
+      if (opt === "Edit Stop-Loss / Target") {
+        document.getElementById("editSl").focus();
+        return;
+      }
+      sendChatMessage(opt);
+    }
+
+    function resetChat() {
+      chatContext = {};
+      document.getElementById("chatMessages").innerHTML = "";
+      addBubble("ai", "Hi! I'm **ARTHA AI**. Tell me what you'd like to do — you can ask a question in plain English or describe an investing idea.");
+      renderChatOptions(["I want to create a trading strategy", "Explain RSI in simple words", "Can you explain my portfolio?", "What is happening in the market today?"]);
+    }
+
+    async function sendChat(e) {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = "";
+      await sendChatMessage(msg);
+    }
+
+    async function sendChatMessage(msg) {
+      addBubble("user", msg);
+      renderChatOptions([]);
+      try {
+        const res = await fetch("/api/assistant/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: msg, context: chatContext })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          addBubble("ai", "I had trouble understanding that request. Could you try rephrasing it in simple words?");
+          return;
+        }
+        chatContext = data.context || {};
+        addBubble("ai", data.reply);
+        renderChatOptions(data.options || []);
+
+        if (data.dsl) {
+          currentDsl = data.dsl;
+          const audit = data.audit.white_box_audit;
+          document.getElementById("strategyPlainSummary").innerHTML = `
+            <div><strong>Stocks:</strong> ${audit.universe.join(", ")}</div>
+            <div><strong>Buy when:</strong> ${audit.entry_logic}</div>
+            <div><strong>Sell when:</strong> ${audit.exit_logic}</div>
+          `;
+          document.getElementById("editCapital").value = currentDsl.risk.initial_capital;
+          document.getElementById("editSl").value = currentDsl.risk.stop_loss_pct;
+          document.getElementById("editTp").value = currentDsl.risk.take_profit_pct;
+          document.getElementById("dslJson").textContent = JSON.stringify(currentDsl, null, 2);
+          document.getElementById("strategyCard").classList.remove("hidden");
+        }
+      } catch {
+        addBubble("ai", "We couldn't reach the ARTHA server right now. Please check that it's running.");
+      }
+    }
+
+    async function runGuidedBacktest() {
+      if (!currentDsl) return;
+      currentDsl.risk.initial_capital = Number(document.getElementById("editCapital").value) || 100000;
+      currentDsl.risk.stop_loss_pct = Number(document.getElementById("editSl").value) || 3.0;
+      currentDsl.risk.take_profit_pct = Number(document.getElementById("editTp").value) || 8.0;
+
+      const res = await fetch("/api/research/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: currentDsl.source_prompt || currentDsl.name })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        addBubble("ai", "We couldn't complete the historical test right now. No simulated trades were placed.");
+        return;
+      }
+
+      document.getElementById("resultsPlaceholder").classList.add("hidden");
+      document.getElementById("resultsPanel").classList.remove("hidden");
+
+      const hs = data.human_summary;
+      const m = data.backtest.metrics;
+      document.getElementById("plainBacktestText").textContent = hs.plain_english_summary;
+
+      document.getElementById("simpleMetricsGrid").innerHTML = [
+        ["Starting Money", `₹${m.initial_capital.toLocaleString("en-IN")}`],
+        ["Ending Money", `₹${m.final_equity.toLocaleString("en-IN")} (${m.total_return_pct >= 0 ? "+" : ""}${m.total_return_pct}%)`],
+        ["Winning / Losing", `${hs.winning_trades} Wins / ${hs.losing_trades} Losses`],
+        ["Worst Drop", `-${m.max_drawdown_pct}%`],
+      ].map(([k, v]) => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] text-slate-500">${k}</div>
+          <div class="text-sm font-semibold text-slate-900 mt-0.5">${v}</div>
+        </div>
+      `).join("");
+
+      const hr = data.human_risk;
+      const badge = document.getElementById("humanRiskBadge");
+      badge.textContent = hr.risk_level;
+      badge.className = hr.risk_level.includes("High")
+        ? "text-xs px-2.5 py-0.5 rounded-full font-medium bg-rose-100 text-rose-800"
+        : "text-xs px-2.5 py-0.5 rounded-full font-medium bg-amber-100 text-amber-800";
+
+      document.getElementById("humanRiskReasons").innerHTML = hr.reasons.map(r => `<li>${r}</li>`).join("");
+      document.getElementById("humanRiskImprove").textContent = `Suggestion: ${hr.improvements[0]} (${hr.limitation})`;
+
+      document.getElementById("advancedMetricsGrid").innerHTML = [
+        ["Sharpe Ratio", m.sharpe_ratio, METRIC_HELP.sharpe],
+        ["Sortino Ratio", m.sortino_ratio, METRIC_HELP.sortino],
+        ["Profit Factor", m.profit_factor, METRIC_HELP.profit_factor],
+        ["CAGR", `${m.cagr_pct}%`, METRIC_HELP.cagr],
+      ].map(([k, v, help]) => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3" title="${help}">
+          <div class="text-slate-500 flex items-center justify-between">
+            <span>${k}</span>
+            <button type="button" onclick="alert('${help.replace(/'/g, "\\'")}')" class="text-emerald-700 font-bold" aria-label="Explain ${k}">ⓘ</button>
+          </div>
+          <div class="text-sm font-semibold text-slate-900 mt-0.5">${v}</div>
+        </div>
+      `).join("");
+
+      const wf = data.walk_forward;
+      document.getElementById("wfSummary").textContent = wf.available
+        ? `Out-of-Sample Check (70/30 split): Training ${wf.in_sample_metrics.total_return_pct}% vs Testing ${wf.out_of_sample_metrics.total_return_pct}%`
+        : wf.reason;
+
+      const container = document.getElementById("equityChart");
+      container.innerHTML = "";
+      const chart = LightweightCharts.createChart(container, {
+        layout: { background: { color: "#ffffff" }, textColor: "#475569" },
+        grid: { vertLines: { color: "#f1f5f9" }, horzLines: { color: "#f1f5f9" } },
+        width: container.clientWidth,
+        height: 250,
+      });
+      const series = chart.addAreaSeries({
+        lineColor: "#059669",
+        topColor: "rgba(5, 150, 105, 0.25)",
+        bottomColor: "rgba(5, 150, 105, 0.02)",
+      });
+      series.setData(data.backtest.equity_curve.map(p => ({ time: p.date, value: p.equity })));
+      chart.timeScale().fitContent();
+      loadHomeData();
+    }
+
+    async function loadHomeData() {
+      const [mktRes, histRes, portRes] = await Promise.all([
+        fetch("/api/market/overview"),
+        fetch("/api/strategies/history"),
+        fetch("/api/paper/portfolio"),
+      ]);
+      const mkt = await mktRes.json();
+      document.getElementById("marketStatusBadge").textContent = mkt.market_status;
+      document.getElementById("marketUpdated").textContent = `Last updated: ${mkt.updated_at}`;
+      document.getElementById("marketCards").innerHTML = mkt.indices.map(idx => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-900 text-sm">${idx.name}</span>
+            <span class="text-xs font-medium px-2 py-0.5 rounded ${idx.change_pct >= 0 ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
+              ${idx.change_pct >= 0 ? "▲ Up" : "▼ Down"} ${Math.abs(idx.change_pct)}%
+            </span>
+          </div>
+          <div class="text-lg font-bold text-slate-900 mt-1">${idx.close.toLocaleString("en-IN")}</div>
+          <div class="text-xs text-slate-600 mt-1">${idx.summary}</div>
+        </div>
+      `).join("");
+
+      const port = await portRes.json();
+      document.getElementById("homePortfolioSummary").textContent =
+        `Virtual Cash: ₹${port.cash.toLocaleString("en-IN")} · Invested: ₹${port.holdings_value.toLocaleString("en-IN")} · Total P&L: ₹${port.total_pnl.toLocaleString("en-IN")}`;
+
+      const hist = await histRes.json();
+      allStrategies = hist;
+      renderHomeStrategies();
+    }
+
+    let allStrategies = [];
+    let activeStrategy = null;
+    let activeDsl = null;
+    let lastScreenData = null;
+    let screenTimer = null;
+
+    function renderHomeStrategies() {
+      const q = (document.getElementById("homeStratSearch")?.value || "").toLowerCase();
+      const filtered = allStrategies.filter(s => s.name.toLowerCase().includes(q) || (s.description || "").toLowerCase().includes(q));
+      const box = document.getElementById("homeStrategiesList");
+      if (!filtered.length) {
+        box.innerHTML = "<div class='text-xs text-slate-500'>No matching strategies. Click \"+ Create Strategy\" to start.</div>";
+        return;
+      }
+      box.innerHTML = filtered.slice(0, 5).map(s => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-medium text-slate-900 text-sm">${s.name} <span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 ml-1">v${s.version}</span></div>
+            <div class="text-xs text-slate-500">${s.condition_count} condition(s) (${s.entry_logic}) · ${s.last_matched_count !== null ? `${s.last_matched_count} matched` : "Not screened yet"}</div>
+          </div>
+          <button onclick="openStrategyInScreener(${s.id})" class="px-3 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-medium">Open &amp; Screen</button>
+        </div>
+      `).join("");
+    }
+
+    async function loadStrategies() {
+      const res = await fetch("/api/strategies");
+      allStrategies = await res.json();
+      renderStrategyCards();
+      renderHomeStrategies();
+    }
+
+    function renderStrategyCards() {
+      const q = (document.getElementById("stratSearchInput")?.value || "").toLowerCase();
+      const filtered = allStrategies.filter(s => s.name.toLowerCase().includes(q));
+      const grid = document.getElementById("strategyCardsGrid");
+      if (!filtered.length) {
+        grid.innerHTML = "<div class='col-span-full text-sm text-slate-500 py-4 text-center'>No strategies yet. Click \"+ Create Strategy\" to build your first screener.</div>";
+        return;
+      }
+      grid.innerHTML = filtered.map(s => `
+        <div class="p-4 rounded-xl border ${activeStrategy?.id === s.id ? "border-emerald-500 bg-emerald-50/40" : "border-slate-200 bg-slate-50"} space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="font-semibold text-slate-900 text-sm">${s.name}</div>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${s.status} · v${s.version}</span>
+          </div>
+          <p class="text-xs text-slate-600 line-clamp-2">${s.description}</p>
+          <div class="text-[11px] text-slate-500">${s.condition_count} conditions (${s.entry_logic}) · ${s.last_matched_count !== null ? `${s.last_matched_count} matches` : "Click Open"}</div>
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button onclick="openStrategyInScreener(${s.id})" class="px-2.5 py-1 rounded bg-emerald-600 text-white text-xs">Open</button>
+            <button onclick="duplicateStrategy(${s.id})" class="px-2.5 py-1 rounded bg-white border border-slate-300 text-xs">Duplicate</button>
+            <button onclick="deleteStrategy(${s.id})" class="px-2.5 py-1 rounded bg-white border border-rose-200 text-rose-700 text-xs">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function createNewStrategy() {
+      const defaultDsl = {
+        name: "RSI Opportunity Finder",
+        description: "Find NSE stocks with RSI(14) below 40",
+        universe: ["RELIANCE", "TCS", "HDFCBANK", "INFY"],
+        timeframe: "1d",
+        entry_logic: "AND",
+        entry_rules: [
+          { left: { name: "rsi", period: 14 }, operator: "<", right: 40 }
+        ],
+        exit_rules: [
+          { left: { name: "rsi", period: 14 }, operator: ">", right: 70 }
+        ],
+        risk: { initial_capital: 100000, stop_loss_pct: 3.0, take_profit_pct: 8.0 }
+      };
+      const res = await fetch("/api/strategies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dsl: defaultDsl, note: "Initial strategy" })
+      });
+      const data = await res.json();
+      await loadStrategies();
+      await openStrategyInScreener(data.strategy.id);
+    }
+
+    async function openStrategyInScreener(id) {
+      switchTab("strategies");
+      const res = await fetch(`/api/strategies/${id}`);
+      const data = await res.json();
+      activeStrategy = data.strategy;
+      activeDsl = JSON.parse(JSON.stringify(activeStrategy.dsl));
+      document.getElementById("strategyWorkspace").classList.remove("hidden");
+      document.getElementById("editorName").value = activeDsl.name;
+      document.getElementById("editorStatus").value = activeStrategy.status || "active";
+      document.getElementById("editorLogic").value = activeDsl.entry_logic || "AND";
+      renderConditionsEditor();
+      renderVersionHistory(data.versions);
+      renderScreeningResult(data.screening);
+      renderStrategyCards();
+    }
+
+    function renderConditionsEditor() {
+      const box = document.getElementById("conditionsList");
+      box.innerHTML = activeDsl.entry_rules.map((c, idx) => {
+        const rightVal = typeof c.right === "number" ? c.right : 50;
+        const isBetween = c.operator === "between";
+        return `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <select onchange="updateCond(${idx}, 'left_name', this.value)" class="rounded border border-slate-300 px-2 py-1">
+                ${["rsi", "close", "sma", "ema", "macd", "bb_lower", "bb_upper"].map(ind => `<option value="${ind}" ${c.left.name === ind ? "selected" : ""}>${ind.toUpperCase()}</option>`).join("")}
+              </select>
+              <input type="number" min="1" max="500" value="${c.left.period || 14}" onchange="updateCond(${idx}, 'left_period', Number(this.value))" class="rounded border border-slate-300 px-2 py-1" placeholder="Period" />
+              <select onchange="updateCond(${idx}, 'operator', this.value)" class="rounded border border-slate-300 px-2 py-1">
+                ${[
+                  ["<", "Less than (<)"],
+                  ["<=", "At or below (<=)"],
+                  [">", "Greater than (>)"],
+                  [">=", "At or above (>=)"],
+                  ["==", "Equal to (==)"],
+                  ["crosses_above", "Crosses above"],
+                  ["crosses_below", "Crosses below"],
+                  ["between", "Between"]
+                ].map(([op, lbl]) => `<option value="${op}" ${c.operator === op ? "selected" : ""}>${lbl}</option>`).join("")}
+              </select>
+              <div class="flex gap-1">
+                <input type="number" step="0.5" value="${rightVal}" onchange="updateCond(${idx}, 'right', Number(this.value))" class="w-full rounded border border-slate-300 px-2 py-1" />
+                ${isBetween ? `<input type="number" step="0.5" value="${c.right_upper ?? 70}" onchange="updateCond(${idx}, 'right_upper', Number(this.value))" class="w-full rounded border border-slate-300 px-2 py-1" placeholder="Max" />` : ""}
+                ${activeDsl.entry_rules.length > 1 ? `<button type="button" onclick="removeCondition(${idx})" class="px-2 rounded bg-rose-50 text-rose-700 border border-rose-200">✕</button>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateCond(idx, field, val) {
+      const c = activeDsl.entry_rules[idx];
+      if (field === "left_name") c.left.name = val;
+      if (field === "left_period") c.left.period = val;
+      if (field === "operator") {
+        c.operator = val;
+        if (val === "between" && c.right_upper == null) c.right_upper = 70;
+      }
+      if (field === "right") c.right = val;
+      if (field === "right_upper") c.right_upper = val;
+      if (field === "operator") renderConditionsEditor();
+      scheduleAutoScreen();
+    }
+
+    function addCondition() {
+      activeDsl.entry_rules.push({ left: { name: "close", period: null }, operator: ">", right: 100 });
+      renderConditionsEditor();
+      scheduleAutoScreen();
+    }
+
+    function removeCondition(idx) {
+      if (activeDsl.entry_rules.length <= 1) return;
+      activeDsl.entry_rules.splice(idx, 1);
+      renderConditionsEditor();
+      scheduleAutoScreen();
+    }
+
+    function scheduleAutoScreen() {
+      clearTimeout(screenTimer);
+      screenTimer = setTimeout(runScreenerNow, 400);
+    }
+
+    async function runScreenerNow() {
+      if (!activeDsl) return;
+      activeDsl.name = document.getElementById("editorName").value.trim() || activeDsl.name;
+      activeDsl.entry_logic = document.getElementById("editorLogic").value;
+      const scope = document.getElementById("editorScope").value;
+      const res = await fetch("/api/screener/evaluate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dsl: activeDsl, scope })
+      });
+      if (!res.ok) return;
+      renderScreeningResult(await res.json());
+    }
+
+    function renderScreeningResult(screenData) {
+      lastScreenData = screenData;
+      document.getElementById("screenerMeta").textContent =
+        `Evaluated ${screenData.evaluated_count} NSE stocks · ${screenData.matched_count} matched · Updated ${screenData.ran_at.slice(11, 19)} UTC`;
+
+      const sectors = [...new Set(screenData.matched.map(m => m.sector))].sort();
+      const secSel = document.getElementById("matchFilterSector");
+      const curSec = secSel.value;
+      secSel.innerHTML = `<option value="">All Sectors</option>` + sectors.map(s => `<option value="${s}" ${s === curSec ? "selected" : ""}>${s}</option>`).join("");
+      renderMatchingTable();
+    }
+
+    function renderMatchingTable() {
+      if (!lastScreenData) return;
+      const q = (document.getElementById("matchFilterText").value || "").toLowerCase();
+      const sec = document.getElementById("matchFilterSector").value;
+      const sortBy = document.getElementById("matchSortBy").value;
+
+      let rows = lastScreenData.matched.filter(r =>
+        (!q || r.symbol.toLowerCase().includes(q) || r.company_name.toLowerCase().includes(q)) &&
+        (!sec || r.sector === sec)
+      );
+
+      rows.sort((a, b) => {
+        if (sortBy === "price_desc") return b.latest_price - a.latest_price;
+        if (sortBy === "chg_desc") return b.change_pct - a.change_pct;
+        if (sortBy === "rsi_asc") return (a.indicators.rsi_14 ?? 999) - (b.indicators.rsi_14 ?? 999);
+        return a.symbol.localeCompare(b.symbol);
+      });
+
+      const box = document.getElementById("screenerResultsBox");
+      if (!rows.length) {
+        box.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">No companies currently satisfy all your selected conditions. You can edit your strategy or check again when new market data is available.</div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <table class="w-full text-xs text-left">
+          <thead class="text-slate-500 border-b border-slate-200">
+            <tr>
+              <th class="py-2 pr-3">Company</th>
+              <th class="py-2 pr-3">Sector</th>
+              <th class="py-2 pr-3">Price (₹)</th>
+              <th class="py-2 pr-3">Move</th>
+              <th class="py-2 pr-3">RSI(14)</th>
+              <th class="py-2">Matched</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map(r => `
+              <tr onclick="openCompanyDetail('${r.symbol}')" class="hover:bg-emerald-50/50 cursor-pointer">
+                <td class="py-2 pr-3"><div class="font-semibold text-slate-900">${r.symbol}</div><div class="text-[11px] text-slate-500">${r.company_name}</div></td>
+                <td class="py-2 pr-3 text-slate-600">${r.sector}</td>
+                <td class="py-2 pr-3 font-medium">₹${r.latest_price.toLocaleString("en-IN")}</td>
+                <td class="py-2 pr-3 ${r.change_pct >= 0 ? "text-emerald-700" : "text-rose-700"}">${r.change_pct >= 0 ? "▲" : "▼"} ${Math.abs(r.change_pct)}%</td>
+                <td class="py-2 pr-3">${r.indicators.rsi_14 ?? "-"}</td>
+                <td class="py-2 text-emerald-700 font-medium">${r.matched_conditions.length} rule(s)</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function saveStrategyVersion() {
+      if (!activeStrategy || !activeDsl) return;
+      activeDsl.name = document.getElementById("editorName").value.trim() || activeDsl.name;
+      activeDsl.entry_logic = document.getElementById("editorLogic").value;
+      const status = document.getElementById("editorStatus").value;
+      const res = await fetch(`/api/strategies/${activeStrategy.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dsl: activeDsl, status, note: "Edited in Strategy Screener" })
+      });
+      if (!res.ok) return;
+      document.getElementById("editorFeedback").textContent = "Saved new version and updated matching companies.";
+      await loadStrategies();
+      await openStrategyInScreener(activeStrategy.id);
+    }
+
+    async function duplicateStrategy(id) {
+      await fetch(`/api/strategies/${id}/duplicate`, { method: "POST" });
+      await loadStrategies();
+    }
+
+    async function deleteStrategy(id) {
+      await fetch(`/api/strategies/${id}`, { method: "DELETE" });
+      if (activeStrategy?.id === id) {
+        activeStrategy = null;
+        document.getElementById("strategyWorkspace").classList.add("hidden");
+      }
+      await loadStrategies();
+    }
+
+    function renderVersionHistory(versions) {
+      document.getElementById("versionHistoryList").innerHTML = versions.map(v => `
+        <div class="flex items-center justify-between p-2 rounded bg-slate-50 border border-slate-200">
+          <span><strong>v${v.version}</strong> · ${v.note || "Saved"} (${v.created_at.slice(0, 10)})</span>
+          <button onclick="restoreVersion(${v.version})" class="text-emerald-700 hover:underline font-medium">Restore</button>
+        </div>
+      `).join("");
+    }
+
+    async function restoreVersion(ver) {
+      if (!activeStrategy) return;
+      await fetch(`/api/strategies/${activeStrategy.id}/versions/${ver}/restore`, { method: "POST" });
+      await loadStrategies();
+      await openStrategyInScreener(activeStrategy.id);
+    }
+
+    async function backtestActiveStrategy() {
+      if (!activeDsl) return;
+      switchTab("ai");
+      currentDsl = activeDsl;
+      document.getElementById("strategyCard").classList.remove("hidden");
+      document.getElementById("editCapital").value = activeDsl.risk.initial_capital;
+      document.getElementById("editSl").value = activeDsl.risk.stop_loss_pct;
+      document.getElementById("editTp").value = activeDsl.risk.take_profit_pct;
+      await runGuidedBacktest();
+    }
+
+    let activeStockProfile = null;
+    let activeStockChartData = null;
+
+    async function openCompanyDetail(symbol) {
+      const res = await fetch(`/api/stocks/${symbol}/profile`);
+      if (!res.ok) return;
+      const p = await res.json();
+      activeStockProfile = p;
+      switchTab("stock");
+
+      document.getElementById("stockTitle").textContent = `${p.company_name} (${p.symbol})`;
+      document.getElementById("stockBadge").textContent = `${p.exchange} · ${p.sector}`;
+      document.getElementById("stockSub").textContent = p.description;
+      document.getElementById("stockPrice").textContent = `₹${p.price.latest_price.toLocaleString("en-IN")}`;
+      const chgEl = document.getElementById("stockChange");
+      chgEl.textContent = `${p.price.abs_change >= 0 ? "+" : ""}${p.price.abs_change} (${p.price.pct_change >= 0 ? "▲" : "▼"} ${Math.abs(p.price.pct_change)}%) · ${p.price.data_timestamp}`;
+      chgEl.className = `text-xs font-semibold ${p.price.pct_change >= 0 ? "text-emerald-700" : "text-rose-700"}`;
+
+      const wlRes = await fetch("/api/watchlist");
+      watchlistSet = new Set(await wlRes.json());
+      document.getElementById("stockWatchlistBtn").textContent = watchlistSet.has(p.symbol) ? "★ In Watchlist" : "☆ Add Watchlist";
+
+      document.getElementById("stockDepthNotice").textContent = p.market_depth.reason;
+      document.getElementById("stockSubFinancials").textContent = p.fundamentals.reason;
+      document.getElementById("stockSubNews").textContent = p.news.reason;
+
+      const perf = p.performance;
+      document.getElementById("stockSubOverview").innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Day High / Low</div><div class="font-semibold">₹${p.price.day_high} / ₹${p.price.day_low}</div></div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">52W High / Low</div><div class="font-semibold">₹${p.price.high_52w} / ₹${p.price.low_52w}</div></div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Volume (20D Avg)</div><div class="font-semibold">${p.price.volume.toLocaleString("en-IN")} (${p.price.avg_volume_20d.toLocaleString("en-IN")})</div></div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Annual Volatility / Max DD</div><div class="font-semibold">${perf.volatility_annual_pct}% / -${perf.max_drawdown_pct}%</div></div>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          ${[["1D", perf["1d"]], ["1W", perf["1w"]], ["1M", perf["1m"]], ["6M", perf["6m"]], ["1Y", perf["1y"]], ["MAX", perf["max"]]].map(([k, v]) => `
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-center">
+              <div class="text-slate-500">${k}</div>
+              <div class="font-semibold ${v >= 0 ? "text-emerald-700" : "text-rose-700"}">${v != null ? `${v}%` : "-"}</div>
+            </div>
+          `).join("")}
+        </div>
+        <p class="text-[11px] text-slate-500">${perf.disclaimer}</p>
+      `;
+
+      const t = p.technicals;
+      document.getElementById("stockSubTechnicals").innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          ${[["RSI(14)", t.rsi_14], ["EMA(50)", t.ema_50], ["SMA(20)", t.sma_20], ["MACD", t.macd], ["Signal", t.macd_signal], ["ATR(14)", t.atr_14]].map(([k, v]) => `
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div class="text-slate-500">${k}</div><div class="font-semibold">${v ?? "-"}</div></div>
+          `).join("")}
+        </div>
+        <ul class="list-disc pl-5 text-slate-700 space-y-1">${t.explanations.map(e => `<li>${e}</li>`).join("")}</ul>
+      `;
+
+      updateTicketEstimate();
+      await loadStockChart("1Y");
+    }
+
+    async function loadStockChart(rangeKey) {
+      if (!activeStockProfile) return;
+      const res = await fetch(`/api/stocks/${activeStockProfile.symbol}/chart?range=${rangeKey}`);
+      if (!res.ok) return;
+      activeStockChartData = await res.json();
+      document.getElementById("stockChartMeta").innerHTML = `
+        <span>Source: ${activeStockChartData.data_source} (${activeStockChartData.interval})</span>
+        <span>Range: ${activeStockChartData.first_date} → ${activeStockChartData.last_date} (${activeStockChartData.bar_count} bars)</span>
+      `;
+      renderStockChart();
+    }
+
+    function renderStockChart() {
+      if (!activeStockChartData) return;
+      const box = document.getElementById("stockMainChart");
+      box.innerHTML = "";
+      const chart = LightweightCharts.createChart(box, {
+        layout: { background: { color: "#ffffff" }, textColor: "#475569" },
+        grid: { vertLines: { color: "#f1f5f9" }, horzLines: { color: "#f1f5f9" } },
+        width: box.clientWidth,
+        height: 315,
+      });
+      const type = document.getElementById("stockChartType").value;
+      const bars = activeStockChartData.bars;
+      if (type === "candlestick") {
+        const s = chart.addCandlestickSeries({ upColor: "#059669", downColor: "#e11d48", borderVisible: false, wickUpColor: "#059669", wickDownColor: "#e11d48" });
+        s.setData(bars.map(b => ({ time: b.date, open: b.open, high: b.high, low: b.low, close: b.close })));
+      } else if (type === "line") {
+        const s = chart.addLineSeries({ color: "#059669" });
+        s.setData(bars.map(b => ({ time: b.date, value: b.close })));
+      } else {
+        const s = chart.addAreaSeries({ lineColor: "#059669", topColor: "rgba(5,150,105,0.25)", bottomColor: "rgba(5,150,105,0.02)" });
+        s.setData(bars.map(b => ({ time: b.date, value: b.close })));
+      }
+      if (document.getElementById("overlaySma20")?.checked && bars.length >= 20) {
+        const smaData = [];
+        for (let i = 19; i < bars.length; i++) {
+          const sum = bars.slice(i - 19, i + 1).reduce((a, b) => a + b.close, 0);
+          smaData.push({ time: bars[i].date, value: +(sum / 20).toFixed(2) });
+        }
+        chart.addLineSeries({ color: "#2563eb", lineWidth: 1.5 }).setData(smaData);
+      }
+      if (document.getElementById("overlayEma50")?.checked && bars.length >= 50) {
+        const k = 2 / 51;
+        let ema = bars[0].close;
+        const emaData = bars.map((b, i) => {
+          ema = i === 0 ? b.close : b.close * k + ema * (1 - k);
+          return { time: b.date, value: +ema.toFixed(2) };
+        });
+        chart.addLineSeries({ color: "#d97706", lineWidth: 1.5 }).setData(emaData.slice(49));
+      }
+      chart.timeScale().fitContent();
+    }
+
+    function switchStockSubTab(name) {
+      ["overview", "technicals", "financials", "news"].forEach(t => {
+        document.getElementById(`stockSub${t.charAt(0).toUpperCase() + t.slice(1)}`).classList.toggle("hidden", t !== name);
+      });
+    }
+
+    function toggleLimitInput() {
+      const t = document.getElementById("ticketType").value;
+      document.getElementById("ticketLimitBox").classList.toggle("hidden", t === "MARKET");
+    }
+
+    function updateTicketEstimate() {
+      if (!activeStockProfile) return;
+      const qty = Number(document.getElementById("ticketQty").value) || 0;
+      const px = activeStockProfile.price.latest_price;
+      document.getElementById("ticketEstimate").textContent = `Estimated Value: ₹${(qty * px).toLocaleString("en-IN")} (at ₹${px})`;
+    }
+
+    async function submitStockPaperOrder(e) {
+      e.preventDefault();
+      if (!activeStockProfile) return;
+      const qty = Number(document.getElementById("ticketQty").value);
+      const side = document.getElementById("ticketSide").value;
+      const orderType = document.getElementById("ticketType").value;
+      if (!confirm(`Confirm simulated ${side} ${qty} ${activeStockProfile.symbol} (${orderType})? No real money will be used.`)) return;
+
+      const res = await fetch("/api/paper/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: activeStockProfile.symbol,
+          side,
+          quantity: qty,
+          order_type: orderType,
+          price: orderType === "LIMIT" ? Number(document.getElementById("ticketLimitPrice").value) || null : null,
+          product_type: document.getElementById("ticketProduct").value,
+        })
+      });
+      const data = await res.json();
+      const fb = document.getElementById("ticketFeedback");
+      if (!res.ok) {
+        const msg = data.detail?.risk_decision?.reasons?.join(" ") || data.detail?.message || data.detail || "Order rejected.";
+        fb.innerHTML = `<div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800">${msg}</div>`;
+        return;
+      }
+      fb.innerHTML = `<div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">Simulated ${data.order.side} ${data.order.quantity} ${data.order.symbol} filled at ₹${data.order.fill_price}.</div>`;
+      refreshPaper();
+    }
+
+    async function toggleStockWatchlist() {
+      if (!activeStockProfile) return;
+      const sym = activeStockProfile.symbol;
+      const inWl = watchlistSet.has(sym);
+      await fetch(`/api/watchlist/${sym}`, { method: inWl ? "DELETE" : "POST" });
+      if (inWl) watchlistSet.delete(sym);
+      else watchlistSet.add(sym);
+      document.getElementById("stockWatchlistBtn").textContent = watchlistSet.has(sym) ? "★ In Watchlist" : "☆ Add Watchlist";
+    }
+
+    function analyzeStockWithAi() {
+      if (!activeStockProfile) return;
+      chatContext = { page: "company", page_data: { ...activeStockProfile, latest_price: activeStockProfile.price.latest_price, change_pct: activeStockProfile.price.pct_change, data_timestamp: activeStockProfile.price.data_timestamp, indicators: activeStockProfile.technicals } };
+      switchTab("ai");
+      sendChatMessage(`Analyze ${activeStockProfile.symbol} using available financial and technical data.`);
+    }
+
+    function createStrategyForStock() {
+      if (!activeStockProfile) return;
+      switchTab("ai");
+      sendChatMessage(`Buy ${activeStockProfile.symbol} when RSI(14) is below 35, with 3% stop-loss and 8% target.`);
+    }
+
+    function closeCompanyModal() {
+      document.getElementById("companyModal").classList.add("hidden");
+    }
+
+    async function toggleModalWatchlist() {
+      if (!activeCompanyDetail) return;
+      const sym = activeCompanyDetail.symbol;
+      const inWl = watchlistSet.has(sym);
+      await fetch(`/api/watchlist/${sym}`, { method: inWl ? "DELETE" : "POST" });
+      if (inWl) watchlistSet.delete(sym);
+      else watchlistSet.add(sym);
+      document.getElementById("modalWatchlistBtn").textContent = watchlistSet.has(sym) ? "★ In Watchlist" : "☆ Add Watchlist";
+    }
+
+    function analyzeModalCompany() {
+      if (!activeCompanyDetail) return;
+      const detail = activeCompanyDetail;
+      closeCompanyModal();
+      chatContext = { page: "company", page_data: detail };
+      switchTab("ai");
+      sendChatMessage(`Analyze ${detail.symbol} using available financial and technical data.`);
+    }
+
+    async function loadLearn() {
+      const res = await fetch("/api/learn/topics");
+      const topics = await res.json();
+      document.getElementById("learnGrid").innerHTML = topics.map(t => `
+        <article class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2.5">
+          <h3 class="font-semibold text-slate-900">${t.title}</h3>
+          <p class="text-sm text-slate-700">${t.definition}</p>
+          <p class="text-xs text-slate-600"><strong>Example:</strong> ${t.example}</p>
+          <p class="text-xs text-slate-600"><strong>Common mistake:</strong> ${t.common_mistakes}</p>
+          <button onclick="openAiWithPrompt('Explain ${t.title.replace(/^What is (a |an )?/i, "").replace("?", "")} in simple words')"
+            class="text-xs font-medium text-emerald-700 hover:underline pt-1">
+            Ask ARTHA AI a follow-up →
+          </button>
+        </article>
+      `).join("");
+    }
+
+    async function refreshRisk() {
+      const [limRes, decRes] = await Promise.all([fetch("/api/risk/limits"), fetch("/api/risk/decisions")]);
+      const lim = await limRes.json();
+      killSwitch = lim.kill_switch_active;
+      const ksBtn = document.getElementById("killSwitchBtn");
+      ksBtn.textContent = `Safety Pause: ${killSwitch ? "ON" : "OFF"}`;
+      ksBtn.className = killSwitch
+        ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white"
+        : "px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200";
+
+      document.getElementById("riskLimitsBox").innerHTML = `
+        <div>Max single trade: <strong>₹${lim.max_position_value_inr.toLocaleString("en-IN")}</strong> (${lim.max_position_pct}% of account)</div>
+        <div>Max daily loss limit: <strong>${lim.max_daily_loss_pct}%</strong> | Max open stocks: <strong>${lim.max_open_positions}</strong></div>
+        <div>Stop-loss required: <strong>${lim.require_stop_loss ? "Yes" : "No"}</strong></div>
+      `;
+
+      const decs = await decRes.json();
+      document.getElementById("riskDecisions").innerHTML = decs.length
+        ? decs.map(d => `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+            <span class="font-semibold ${d.approved ? "text-emerald-700" : "text-rose-700"}">${d.approved ? "✓ Approved" : "✕ Blocked"}</span>
+            <span> ${d.side} ${d.symbol} (₹${d.notional_inr.toLocaleString("en-IN")})</span>
+            <div class="text-slate-600 mt-0.5">${d.reasons.join(" ")}</div>
+          </div>
+        `).join("")
+        : "<div class='text-slate-500'>No safety checks recorded yet.</div>";
+    }
+
+    async function toggleKillSwitch() {
+      await fetch("/api/risk/kill-switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ active: !killSwitch })
+      });
+      await refreshRisk();
+    }
+
+    async function refreshPaper() {
+      const res = await fetch("/api/paper/portfolio");
+      renderPaper(await res.json());
+      await refreshRisk();
+    }
+
+    async function resetPaper() {
+      const res = await fetch("/api/paper/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initial_capital: 100000 })
+      });
+      renderPaper(await res.json());
+    }
+
+    async function submitPaperOrder(e) {
+      e.preventDefault();
+      const fb = document.getElementById("paperOrderFeedback");
+      const res = await fetch("/api/paper/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: document.getElementById("paperSym").value,
+          side: document.getElementById("paperSide").value,
+          quantity: Number(document.getElementById("paperQty").value),
+          stop_loss_pct: Number(document.getElementById("paperSl").value),
+          take_profit_pct: Number(document.getElementById("paperTp").value),
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.detail?.risk_decision?.reasons?.join(" ") || data.detail?.message || data.detail || "Order could not be simulated.";
+        fb.innerHTML = `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800"><strong>Safety Check Paused This Order:</strong> ${msg}</div>`;
+        await refreshRisk();
+        return;
+      }
+      fb.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800"><strong>Simulated Order Filled:</strong> ${data.order.side} ${data.order.quantity} ${data.order.symbol} at ₹${data.order.fill_price}</div>`;
+      renderPaper(data.portfolio);
+      await refreshRisk();
+    }
+
+    function renderPaper(p) {
+      document.getElementById("paperSummaryCards").innerHTML = [
+        ["Virtual Cash", `₹${p.cash.toLocaleString("en-IN")}`],
+        ["Invested Value", `₹${p.holdings_value.toLocaleString("en-IN")}`],
+        ["Total Account Value", `₹${p.total_equity.toLocaleString("en-IN")}`],
+        ["Overall Profit / Loss", `${p.total_pnl >= 0 ? "+" : "-"}₹${Math.abs(p.total_pnl).toLocaleString("en-IN")}`],
+      ].map(([k, v]) => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="text-[11px] text-slate-500">${k}</div>
+          <div class="font-semibold text-slate-900 mt-0.5">${v}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("paperPositions").innerHTML = p.positions.length
+        ? p.positions.map(pos => `
+            <span class="inline-block mr-2 mb-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200">
+              <strong>${pos.symbol}</strong>: ${pos.quantity} shares @ ₹${pos.avg_price} (Stop-Loss ₹${pos.stop_loss} / Target ₹${pos.take_profit})
+            </span>`).join("")
+        : "<span class='text-slate-500'>You don't hold any simulated stocks yet.</span>";
+    }
+
+    resetChat();
+    loadHomeData();
+    loadLearn();
+    refreshPaper();
+  </script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+Metadata-Version: 2.4
+Name: tradingai
+Version: 0.1.0
+Summary: Plain-English White-Box Strategy Builder, Indian Cost-Aware Backtester, and Paper Trading Engine
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+License-File: LICENSE
+Requires-Dist: fastapi>=0.115.0
+Requires-Dist: uvicorn[standard]>=0.32.0
+Requires-Dist: pydantic>=2.9.0
+Requires-Dist: pandas>=2.2.0
+Requires-Dist: numpy>=2.0.0
+Requires-Dist: duckdb>=1.1.0
+Requires-Dist: sqlalchemy>=2.0.30
+Requires-Dist: yfinance>=0.2.50
+Requires-Dist: httpx>=0.27.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.3.0; extra == "dev"
+Dynamic: license-file
+
+# TradingAI (India)
+
+Plain-English White-Box Strategy Builder, Indian Cost-Aware Backtester, and Paper Trading Engine for NSE equities.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design and SEBI 2025–2026 retail algo compliance blueprint.
+
+## Quickstart
+
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install -e ".[dev]"
+pytest
+uvicorn tradingai.api:app --reload --port 8000
+```
+
+Open `http://127.0.0.1:8000` in your browser.
