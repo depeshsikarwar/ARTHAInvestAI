@@ -1,7 +1,7 @@
 Metadata-Version: 2.4
 Name: tradingai
-Version: 0.1.0
-Summary: Plain-English White-Box Strategy Builder, Indian Cost-Aware Backtester, and Paper Trading Engine
+Version: 0.2.0
+Summary: ARTHA: Plain-English White-Box Strategy Builder, Indian Cost-Aware Backtester, Risk Guardian & Paper Trading Engine
 Requires-Python: >=3.11
 Description-Content-Type: text/markdown
 License-File: LICENSE
@@ -10,10 +10,11 @@ Requires-Dist: uvicorn[standard]>=0.32.0
 Requires-Dist: pydantic>=2.9.0
 Requires-Dist: pandas>=2.2.0
 Requires-Dist: numpy>=2.0.0
-Requires-Dist: duckdb>=1.1.0
 Requires-Dist: sqlalchemy>=2.0.30
-Requires-Dist: yfinance>=0.2.50
 Requires-Dist: httpx>=0.27.0
+Provides-Extra: full
+Requires-Dist: duckdb>=1.1.0; extra == "full"
+Requires-Dist: yfinance>=0.2.50; extra == "full"
 Provides-Extra: dev
 Requires-Dist: pytest>=8.3.0; extra == "dev"
 Dynamic: license-file
