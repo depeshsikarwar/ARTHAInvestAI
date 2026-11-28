@@ -7,12 +7,21 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from datetime import datetime, timedelta
 import hashlib
+import os
 from pathlib import Path
+import sqlite3
 from typing import Any
 
-import duckdb
 import numpy as np
 import pandas as pd
+
+try:
+    if not os.getenv("VERCEL"):
+        import duckdb  # type: ignore
+    else:
+        duckdb = None  # type: ignore
+except ImportError:
+    duckdb = None  # type: ignore
 
 
 class BrokerAdapter(ABC):
@@ -103,31 +112,37 @@ def _generate_synthetic_ohlcv(symbol: str, start: str, end: str) -> pd.DataFrame
 
 
 class MarketDataService:
-    """Provides OHLCV bars with DuckDB caching, Yahoo Finance (.NS), and synthetic fallback."""
+    """Provides OHLCV bars with DuckDB/SQLite caching, Yahoo Finance (.NS), and synthetic fallback."""
 
     def __init__(self, db_path: str | Path = "data/market_cache.duckdb", allow_network: bool = True) -> None:
+        self.use_duckdb = duckdb is not None
+        if not self.use_duckdb and str(db_path).endswith(".duckdb"):
+            db_path = str(db_path).replace(".duckdb", ".sqlite")
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.allow_network = allow_network
         self._init_db()
 
     def _init_db(self) -> None:
-        with duckdb.connect(str(self.db_path)) as con:
-            con.execute(
-                """
-                CREATE TABLE IF NOT EXISTS ohlcv_daily (
-                    symbol VARCHAR,
-                    date VARCHAR,
-                    open DOUBLE,
-                    high DOUBLE,
-                    low DOUBLE,
-                    close DOUBLE,
-                    volume BIGINT,
-                    source VARCHAR,
-                    PRIMARY KEY (symbol, date)
-                )
-                """
+        ddl = """
+            CREATE TABLE IF NOT EXISTS ohlcv_daily (
+                symbol TEXT,
+                date TEXT,
+                open REAL,
+                high REAL,
+                low REAL,
+                close REAL,
+                volume INTEGER,
+                source TEXT,
+                PRIMARY KEY (symbol, date)
             )
+        """
+        if self.use_duckdb:
+            with duckdb.connect(str(self.db_path)) as con:
+                con.execute(ddl)
+        else:
+            with sqlite3.connect(str(self.db_path)) as con:
+                con.execute(ddl)
 
     def get_ohlcv(
         self,
@@ -140,16 +155,18 @@ class MarketDataService:
         end_dt = end or datetime.today().strftime("%Y-%m-%d")
         start_dt = start or (datetime.today() - timedelta(days=730)).strftime("%Y-%m-%d")
 
-        with duckdb.connect(str(self.db_path)) as con:
-            cached = con.execute(
-                """
-                SELECT date, open, high, low, close, volume
-                FROM ohlcv_daily
-                WHERE symbol = ? AND date >= ? AND date <= ?
-                ORDER BY date ASC
-                """,
-                [sym, start_dt, end_dt],
-            ).df()
+        query = """
+            SELECT date, open, high, low, close, volume
+            FROM ohlcv_daily
+            WHERE symbol = ? AND date >= ? AND date <= ?
+            ORDER BY date ASC
+        """
+        if self.use_duckdb:
+            with duckdb.connect(str(self.db_path)) as con:
+                cached = con.execute(query, [sym, start_dt, end_dt]).df()
+        else:
+            with sqlite3.connect(str(self.db_path)) as con:
+                cached = pd.read_sql_query(query, con, params=(sym, start_dt, end_dt))
 
         if len(cached) >= 60:
             return cached
@@ -184,16 +201,27 @@ class MarketDataService:
         if df is None or df.empty:
             return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
 
-        with duckdb.connect(str(self.db_path)) as con:
-            to_store = df.copy()
-            to_store.insert(0, "symbol", sym)
-            to_store["source"] = source
-            con.register("df_view", to_store)
-            con.execute(
-                """
-                INSERT OR REPLACE INTO ohlcv_daily
-                SELECT symbol, date, open, high, low, close, volume, source FROM df_view
-                """
-            )
+        if self.use_duckdb:
+            with duckdb.connect(str(self.db_path)) as con:
+                to_store = df.copy()
+                to_store.insert(0, "symbol", sym)
+                to_store["source"] = source
+                con.register("df_view", to_store)
+                con.execute(
+                    """
+                    INSERT OR REPLACE INTO ohlcv_daily
+                    SELECT symbol, date, open, high, low, close, volume, source FROM df_view
+                    """
+                )
+        else:
+            with sqlite3.connect(str(self.db_path)) as con:
+                rows = [
+                    (sym, r["date"], float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), int(r["volume"]), source)
+                    for _, r in df.iterrows()
+                ]
+                con.executemany(
+                    "INSERT OR REPLACE INTO ohlcv_daily (symbol, date, open, high, low, close, volume, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    rows,
+                )
 
         return df.reset_index(drop=True)

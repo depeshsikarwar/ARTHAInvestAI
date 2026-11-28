@@ -1,21 +1,17 @@
 """ARTHA FastAPI application with Auth, Persistence, Risk Guardian, Multi-Agent Research & Paper Trading."""
 
-import sys
-from pathlib import Path
-
-# Make the src directory available for Python package imports
-SRC_DIR = Path(__file__).resolve().parents[1]
-
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
-
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import sys
 from typing import Literal
+
+SRC_DIR = Path(__file__).resolve().parents[1]
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -64,7 +60,7 @@ from tradingai.risk_engine import PortfolioState, RiskGuardian, RiskLimits, Trad
 from tradingai.screener import NSE_INSTRUMENTS, get_company_detail, screen_strategy
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-STATIC_DIR = ROOT_DIR / "static"
+STATIC_DIR = ROOT_DIR / "static" if (ROOT_DIR / "static").exists() else Path.cwd() / "static"
 
 configure_db()
 
