@@ -37,6 +37,7 @@ from tradingai.costs import compute_trade_costs
 from tradingai.data import MarketDataService
 from tradingai.learn import LEARN_TOPICS
 from tradingai.db import (
+    AlertRuleRecord,
     AuditLogRecord,
     BacktestRunRecord,
     PaperAccount,
@@ -55,6 +56,18 @@ from tradingai.db import (
 )
 from tradingai.dsl import StrategyDSL
 from tradingai.explorer import get_stock_chart, get_stock_profile
+from tradingai.intelligence import (
+    GLOBAL_UNIVERSES,
+    ask_global_analyst,
+    build_entry_plan,
+    build_exit_plan,
+    calculate_budget_plan,
+    evaluate_alerts,
+    get_indian_market_pulse,
+    get_news_intelligence,
+    run_ai_scanner,
+    run_time_machine,
+)
 from tradingai.markets import get_market_dashboard, get_market_movers, global_search
 from tradingai.risk_engine import PortfolioState, RiskGuardian, RiskLimits, TradeProposal
 from tradingai.screener import NSE_INSTRUMENTS, get_company_detail, screen_strategy
@@ -133,6 +146,33 @@ class StrategyUpdateRequest(BaseModel):
 class ScreenerPreviewRequest(BaseModel):
     dsl: StrategyDSL
     scope: Literal["all_nse", "universe"] = "all_nse"
+
+
+class TimeMachineRequest(BaseModel):
+    symbol: str
+    style: Literal["breakout", "momentum", "reversal"] = "momentum"
+    capital: float = Field(default=100_000.0, ge=1_000.0, le=100_000_000.0)
+
+
+class BudgetPlanRequest(BaseModel):
+    capital: float = Field(..., gt=0)
+    risk_per_trade_pct: float = Field(default=1.0, ge=0.1, le=10.0)
+    max_daily_loss_pct: float = Field(default=3.0, ge=0.5, le=25.0)
+    market: str = "NSE"
+    symbol: str
+    entry_price: float = Field(..., gt=0)
+    stop_loss_price: float = Field(..., gt=0)
+    target_price: float | None = None
+
+
+class AlertCreateRequest(BaseModel):
+    symbol: str
+    alert_type: Literal["price_above", "price_below", "breakout", "volume_spike"]
+    threshold: float = 0.0
+
+
+class GlobalAnalystRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=1000)
 
 
 def _get_or_create_paper_account(db: Session, user_id: int) -> PaperAccount:
@@ -516,6 +556,127 @@ def api_add_stock_to_strategy(
             db=db,
         )
     return {"strategy": _serialize_strategy(db, rec), "added": False}
+
+
+# --- AI Trading Intelligence Endpoints ---
+
+@app.get("/api/intelligence/universes")
+def api_intel_universes() -> dict[str, object]:
+    return GLOBAL_UNIVERSES
+
+
+@app.get("/api/intelligence/scanner")
+def api_intel_scanner(
+    universe: str = "NSE_CORE",
+    setup: str = "ALL",
+    symbols: str | None = None,
+) -> dict[str, object]:
+    custom = [s.strip() for s in symbols.split(",") if s.strip()] if symbols else None
+    return run_ai_scanner(data_service, universe_key=universe, setup_filter=setup, custom_symbols=custom)
+
+
+@app.get("/api/intelligence/news")
+def api_intel_news(symbol: str | None = None) -> dict[str, object]:
+    return get_news_intelligence(symbol)
+
+
+@app.get("/api/intelligence/entry-plan/{symbol}")
+def api_intel_entry_plan(symbol: str) -> dict[str, object]:
+    try:
+        return build_entry_plan(symbol, data_service)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/intelligence/exit-plan/{symbol}")
+def api_intel_exit_plan(symbol: str, entry_price: float) -> dict[str, object]:
+    try:
+        return build_exit_plan(symbol, entry_price, data_service)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/intelligence/time-machine")
+def api_intel_time_machine(req: TimeMachineRequest) -> dict[str, object]:
+    try:
+        return run_time_machine(req.symbol, data_service, style=req.style, capital=req.capital)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/intelligence/budget-plan")
+def api_intel_budget_plan(
+    req: BudgetPlanRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    _, limits = _get_or_create_risk_limits(db, user.id)
+    try:
+        return calculate_budget_plan(
+            capital=req.capital,
+            risk_per_trade_pct=req.risk_per_trade_pct,
+            max_daily_loss_pct=req.max_daily_loss_pct,
+            market=req.market,
+            symbol=req.symbol,
+            entry_price=req.entry_price,
+            stop_loss_price=req.stop_loss_price,
+            target_price=req.target_price,
+            limits=limits,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/intelligence/indian-pulse")
+def api_intel_indian_pulse() -> dict[str, object]:
+    return get_indian_market_pulse(data_service)
+
+
+@app.post("/api/intelligence/global-analyst")
+def api_intel_global_analyst(req: GlobalAnalystRequest) -> dict[str, object]:
+    try:
+        return ask_global_analyst(req.question, data_service)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/intelligence/alerts")
+def api_intel_get_alerts(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> list[dict[str, object]]:
+    rows = db.query(AlertRuleRecord).filter(AlertRuleRecord.user_id == user.id, AlertRuleRecord.active.is_(True)).all()
+    rules = [{"id": r.id, "symbol": r.symbol, "alert_type": r.alert_type, "threshold": r.threshold} for r in rows]
+    return evaluate_alerts(rules, data_service)
+
+
+@app.post("/api/intelligence/alerts")
+def api_intel_create_alert(
+    req: AlertCreateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    rec = AlertRuleRecord(
+        user_id=user.id,
+        symbol=req.symbol.strip().upper(),
+        alert_type=req.alert_type,
+        threshold=req.threshold,
+    )
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return {"id": rec.id, "symbol": rec.symbol, "alert_type": rec.alert_type, "threshold": rec.threshold}
+
+
+@app.delete("/api/intelligence/alerts/{alert_id}")
+def api_intel_delete_alert(
+    alert_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    db.query(AlertRuleRecord).filter(AlertRuleRecord.id == alert_id, AlertRuleRecord.user_id == user.id).delete()
+    db.commit()
+    return {"deleted": True, "id": alert_id}
 
 
 def _serialize_strategy(db: Session, r: StrategyRecord) -> dict[str, object]:

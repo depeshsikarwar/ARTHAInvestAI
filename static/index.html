@@ -47,6 +47,7 @@
     <!-- Primary Unified Navigation -->
     <nav class="max-w-7xl mx-auto px-4 flex gap-1 border-t border-slate-800/80 text-xs sm:text-sm overflow-x-auto" aria-label="Main Navigation">
       <button onclick="switchTab('home')" id="tab-home" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-emerald-400 text-white whitespace-nowrap">Overview</button>
+      <button onclick="switchTab('intelligence')" id="tab-intelligence" class="nav-tab px-3 py-2.5 font-semibold border-b-2 border-transparent text-emerald-300 hover:text-white whitespace-nowrap">AI Trading Intelligence</button>
       <button onclick="switchTab('gainers')" id="tab-gainers" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Top Gainers</button>
       <button onclick="switchTab('losers')" id="tab-losers" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Top Losers</button>
       <button onclick="switchTab('markets')" id="tab-markets" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Markets</button>
@@ -111,6 +112,121 @@
           <input id="homeStratSearch" oninput="renderHomeStrategies()" type="text" placeholder="Search strategies..." class="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
           <div id="homeStrategiesList" class="text-sm text-slate-600 space-y-2">No strategies yet. Click "+ Create Strategy" or talk to ARTHA AI!</div>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB: AI TRADING INTELLIGENCE TERMINAL -->
+    <section id="view-intelligence" class="hidden space-y-6 bg-[#070b14] text-slate-100 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h1 class="text-xl font-bold text-white flex items-center gap-2">
+            <span class="text-emerald-400">◆</span> AI Trading Intelligence Terminal
+          </h1>
+          <p class="text-xs text-slate-400 mt-0.5">Global Scanner · Entry/Exit Planners · 10,000-Path Time Machine · Budget &amp; Risk · Indian Market Pulse · Alerts</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          <button onclick="switchIntelPanel('scanner')" class="intel-btn px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium">Scanner</button>
+          <button onclick="switchIntelPanel('planners')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Entry / Exit</button>
+          <button onclick="switchIntelPanel('timemachine')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Time Machine</button>
+          <button onclick="switchIntelPanel('budget')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Budget &amp; Risk</button>
+          <button onclick="switchIntelPanel('india')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">India Pulse &amp; Alerts</button>
+          <button onclick="switchIntelPanel('analyst')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Global Analyst</button>
+        </div>
+      </div>
+
+      <!-- 1. AI Market Scanner -->
+      <div id="intel-scanner" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <select id="intelScanUniverse" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100">
+            <option value="NSE_CORE">India: NSE Leaders (NIFTY 50)</option>
+            <option value="INDICES_INDIA">India: NIFTY / BANKNIFTY / FINNIFTY / SENSEX</option>
+            <option value="US_TECH">Global: US Markets (NASDAQ / NYSE)</option>
+            <option value="CRYPTO">Global: Crypto (BTC, ETH)</option>
+            <option value="FOREX_COMMODITIES">Global: Forex &amp; Commodities</option>
+          </select>
+          <select id="intelScanSetup" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100">
+            <option value="ALL">All Setups</option>
+            <option value="BREAKOUT">20-Bar Breakout</option>
+            <option value="VOLUME_SPIKE">Volume Spike (&gt;1.6x)</option>
+            <option value="RSI_OVERSOLD">RSI Oversold (&lt;35)</option>
+            <option value="RSI_OVERBOUGHT">RSI Overbought (&gt;70)</option>
+            <option value="MA_CROSSOVER">20/50 EMA Crossover</option>
+            <option value="VWAP_BREAKOUT">VWAP Breakout</option>
+            <option value="BULLISH_FLAG">Bullish Flag</option>
+          </select>
+          <input id="intelScanCustom" type="text" placeholder="Optional custom symbols (e.g. TCS,AAPL)" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100" />
+          <button onclick="runIntelScanner()" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Run AI Scanner</button>
+        </div>
+        <div id="intelScanMeta" class="text-xs text-slate-400"></div>
+        <div id="intelScanResults" class="overflow-x-auto"></div>
+      </div>
+
+      <!-- 2. Entry & Exit Planners -->
+      <div id="intel-planners" class="hidden space-y-4">
+        <div class="flex flex-wrap gap-2 text-xs">
+          <input id="intelPlanSym" value="TCS" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100 uppercase" placeholder="Symbol (e.g. TCS, AAPL)" />
+          <button onclick="runIntelPlanners()" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Generate Entry &amp; Exit Plan</button>
+        </div>
+        <div id="intelPlannersBox" class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs"></div>
+      </div>
+
+      <!-- 3. AI Time Machine (10,000 Monte Carlo Paths) -->
+      <div id="intel-timemachine" class="hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <input id="tmSym" value="RELIANCE" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100 uppercase" />
+          <select id="tmStyle" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100">
+            <option value="momentum">Momentum (20/50 EMA)</option>
+            <option value="breakout">Breakout (20 SMA)</option>
+            <option value="reversal">Mean Reversion (RSI)</option>
+          </select>
+          <input id="tmCap" type="number" value="100000" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100" />
+          <button onclick="runIntelTimeMachine()" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Run 10,000 Monte Carlo Paths</button>
+        </div>
+        <div id="tmResultsBox" class="space-y-4 text-xs"></div>
+      </div>
+
+      <!-- 4. AI Budget & Risk Manager -->
+      <div id="intel-budget" class="hidden space-y-4">
+        <form onsubmit="runIntelBudget(event)" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div><label class="block text-slate-400 mb-1">Capital (₹/$)</label><input id="bmCap" type="number" value="100000" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" required /></div>
+          <div><label class="block text-slate-400 mb-1">Risk / Trade (%)</label><input id="bmRisk" type="number" step="0.1" value="1.0" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" required /></div>
+          <div><label class="block text-slate-400 mb-1">Symbol</label><input id="bmSym" value="TCS" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 uppercase" required /></div>
+          <div><label class="block text-slate-400 mb-1">Market</label><select id="bmMarket" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2"><option value="NSE">NSE (INR)</option><option value="NASDAQ">NASDAQ (USD)</option></select></div>
+          <div><label class="block text-slate-400 mb-1">Entry Price</label><input id="bmEntry" type="number" step="0.05" value="3000" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" required /></div>
+          <div><label class="block text-slate-400 mb-1">Stop-Loss Price</label><input id="bmSl" type="number" step="0.05" value="2910" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" required /></div>
+          <div><label class="block text-slate-400 mb-1">Target Price</label><input id="bmTp" type="number" step="0.05" value="3200" class="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2" /></div>
+          <div class="flex items-end"><button type="submit" class="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2">Calculate &amp; Validate</button></div>
+        </form>
+        <div id="bmResultBox" class="text-xs"></div>
+      </div>
+
+      <!-- 5. Indian Market Pulse & AI Alerts -->
+      <div id="intel-india" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+        <div id="indiaPulseBox" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3"></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <h3 class="font-semibold text-white">AI Alerts (Price / Breakout / Volume)</h3>
+          <form onsubmit="createIntelAlert(event)" class="grid grid-cols-3 gap-2">
+            <input id="alSym" value="TCS" class="rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5 uppercase" required />
+            <select id="alType" class="rounded bg-slate-950 border border-slate-700 px-2 py-1.5">
+              <option value="price_above">Price Above</option>
+              <option value="price_below">Price Below</option>
+              <option value="breakout">20-Bar Breakout</option>
+              <option value="volume_spike">Volume Spike</option>
+            </select>
+            <input id="alThresh" type="number" step="0.1" value="3000" class="rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5" />
+            <button type="submit" class="col-span-3 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium py-1.5">Add Alert Rule</button>
+          </form>
+          <div id="intelAlertsList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- 6. Tool-Calling Global Market Analyst -->
+      <div id="intel-analyst" class="hidden space-y-3 text-xs">
+        <form onsubmit="askGlobalAnalystUI(event)" class="flex gap-2">
+          <input id="gaQuestion" value="Analyze AAPL technicals and trend" class="flex-1 rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100" placeholder="Ask about NSE, US stocks (AAPL, NVDA), BTC, USDINR, or Gold..." required />
+          <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Ask Global Analyst</button>
+        </form>
+        <div id="gaAnswerBox" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"></div>
       </div>
     </section>
 
@@ -620,12 +736,12 @@
 
     function switchTab(tab) {
       const isMovers = tab === "gainers" || tab === "losers";
-      ["home", "markets", "strategies", "ai", "paper", "learn", "stock"].forEach(t => {
+      ["home", "intelligence", "markets", "strategies", "ai", "paper", "learn", "stock"].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
       });
       document.getElementById("view-movers").classList.toggle("hidden", !isMovers);
 
-      ["home", "gainers", "losers", "markets", "strategies", "ai", "paper", "learn"].forEach(t => {
+      ["home", "intelligence", "gainers", "losers", "markets", "strategies", "ai", "paper", "learn"].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         if (!btn) return;
         btn.classList.toggle("border-emerald-400", t === tab);
@@ -634,6 +750,7 @@
         btn.classList.toggle("text-slate-300", t !== tab);
       });
 
+      if (tab === "intelligence") runIntelScanner();
       if (tab === "strategies") loadStrategies();
       if (isMovers) {
         activeMoversDirection = tab;
@@ -1456,6 +1573,180 @@
       if (!activeStockProfile) return;
       switchTab("ai");
       sendChatMessage(`Buy ${activeStockProfile.symbol} when RSI(14) is below 35, with 3% stop-loss and 8% target.`);
+    }
+
+    function switchIntelPanel(panel) {
+      ["scanner", "planners", "timemachine", "budget", "india", "analyst"].forEach(p => {
+        document.getElementById(`intel-${p}`).classList.toggle("hidden", p !== panel);
+      });
+      if (panel === "india") {
+        loadIndianPulse();
+        loadIntelAlerts();
+      }
+    }
+
+    async function runIntelScanner() {
+      const u = document.getElementById("intelScanUniverse").value;
+      const s = document.getElementById("intelScanSetup").value;
+      const c = document.getElementById("intelScanCustom").value.trim();
+      const q = c ? `&symbols=${encodeURIComponent(c)}` : "";
+      const res = await fetch(`/api/intelligence/scanner?universe=${u}&setup=${s}${q}`);
+      const d = await res.json();
+      document.getElementById("intelScanMeta").textContent = `${d.universe_label} (${d.exchange} · ${d.currency} · ${d.timezone}) — Scanned ${d.scanned_count}, Matched ${d.matched_count} · ${d.data_freshness}`;
+      document.getElementById("intelScanResults").innerHTML = d.results.length ? `
+        <table class="w-full text-xs text-left">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr><th class="py-2 pr-3">Symbol</th><th class="py-2 pr-3">Price</th><th class="py-2 pr-3">Move</th><th class="py-2 pr-3">RSI(14)</th><th class="py-2 pr-3">Vol Ratio</th><th class="py-2 pr-3">Setups</th><th class="py-2">Reasons</th></tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800">
+            ${d.results.map(r => `
+              <tr onclick="openCompanyDetail('${r.symbol}')" class="hover:bg-slate-900 cursor-pointer">
+                <td class="py-2 pr-3 font-semibold text-white">${r.symbol}</td>
+                <td class="py-2 pr-3">${r.currency} ${r.latest_price}</td>
+                <td class="py-2 pr-3 ${r.pct_change >= 0 ? "text-emerald-400" : "text-rose-400"}">${r.pct_change >= 0 ? "+" : ""}${r.pct_change}%</td>
+                <td class="py-2 pr-3">${r.rsi_14}</td>
+                <td class="py-2 pr-3">${r.volume_ratio}x</td>
+                <td class="py-2 pr-3 text-amber-300">${r.setups.join(", ")}</td>
+                <td class="py-2 text-slate-400">${r.reasons[0] || ""}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>` : "<div class='text-slate-400 py-4'>No instruments matched this setup filter.</div>";
+    }
+
+    async function runIntelPlanners() {
+      const sym = document.getElementById("intelPlanSym").value.trim().toUpperCase();
+      const entryRes = await fetch(`/api/intelligence/entry-plan/${sym}`);
+      const ep = await entryRes.json();
+      if (!entryRes.ok) { document.getElementById("intelPlannersBox").innerHTML = `<div class="text-rose-400">${ep.detail}</div>`; return; }
+      const exitRes = await fetch(`/api/intelligence/exit-plan/${sym}?entry_price=${ep.latest_price}`);
+      const ex = await exitRes.json();
+      document.getElementById("intelPlannersBox").innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="font-semibold text-emerald-400">Entry Plan — ${ep.symbol} (${ep.bias})</div>
+          <div>Latest: <strong>${ep.latest_price}</strong> · Candlestick: ${ep.candlestick_pattern}</div>
+          <div>Entry Zone: <strong>${ep.entry_zone.low} – ${ep.entry_zone.high}</strong> | Stop-Loss: <strong class="text-rose-400">${ep.stop_loss}</strong></div>
+          <div>Targets: T1 ${ep.targets.target_1} · T2 ${ep.targets.target_2} · T3 ${ep.targets.target_3}</div>
+          <div class="text-slate-400">${ep.invalidation}</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="font-semibold text-amber-400">Exit &amp; Scenario Plan — ATR(14): ${ex.atr_14}</div>
+          <div>${ex.trailing_stop_rule}</div>
+          <ul class="list-disc pl-4 text-slate-300 space-y-1">${ex.scenarios.map(s => `<li><strong>${s.scenario}:</strong> ${s.outcome}</li>`).join("")}</ul>
+        </div>
+      `;
+    }
+
+    async function runIntelTimeMachine() {
+      const res = await fetch("/api/intelligence/time-machine", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: document.getElementById("tmSym").value.trim().toUpperCase(),
+          style: document.getElementById("tmStyle").value,
+          capital: Number(document.getElementById("tmCap").value) || 100000
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) return;
+      const m = d.historical_backtest.metrics;
+      const mc = d.monte_carlo_simulation;
+      document.getElementById("tmResultsBox").innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-slate-400">Historical Return</div><div class="font-bold text-white">${m.total_return_pct}% (Win ${m.win_rate_pct}%)</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-slate-400">Max DD / Profit Factor</div><div class="font-bold text-white">-${m.max_drawdown_pct}% / ${m.profit_factor}</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-slate-400">Monte Carlo Median (10k paths)</div><div class="font-bold text-emerald-400">₹${mc.p50_median_equity.toLocaleString("en-IN")}</div></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-slate-400">5th–95th Percentile</div><div class="font-bold text-amber-300">₹${mc.p5_worst_case_equity.toLocaleString("en-IN")} – ₹${mc.p95_best_case_equity.toLocaleString("en-IN")}</div></div>
+        </div>
+        <div class="text-slate-400">${mc.label} (${mc.horizon_days}-day horizon, ${mc.prob_profit_pct}% paths profitable).</div>
+      `;
+    }
+
+    async function runIntelBudget(e) {
+      e.preventDefault();
+      const res = await fetch("/api/intelligence/budget-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          capital: Number(document.getElementById("bmCap").value),
+          risk_per_trade_pct: Number(document.getElementById("bmRisk").value),
+          symbol: document.getElementById("bmSym").value,
+          market: document.getElementById("bmMarket").value,
+          entry_price: Number(document.getElementById("bmEntry").value),
+          stop_loss_price: Number(document.getElementById("bmSl").value),
+          target_price: Number(document.getElementById("bmTp").value) || null,
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) { document.getElementById("bmResultBox").innerHTML = `<div class="text-rose-400">${d.detail}</div>`; return; }
+      const rg = d.risk_guardian_decision;
+      document.getElementById("bmResultBox").innerHTML = `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+          <div>Position Size: <strong class="text-emerald-400">${d.quantity} shares</strong> · Capital Required: <strong>${d.currency} ${d.capital_required.toLocaleString("en-IN")}</strong> (${d.exposure_pct}%)</div>
+          <div>Max Estimated Loss: <strong class="text-rose-400">${d.currency} ${d.max_estimated_loss}</strong> · Risk/Reward: <strong>1 : ${d.risk_reward_ratio}</strong></div>
+          <div>Risk Guardian: <strong class="${rg.approved ? "text-emerald-400" : "text-rose-400"}">${rg.status}</strong> — ${rg.reasons.join(" ")}</div>
+        </div>
+      `;
+    }
+
+    async function loadIndianPulse() {
+      const res = await fetch("/api/intelligence/indian-pulse");
+      const d = await res.json();
+      document.getElementById("indiaPulseBox").innerHTML = `
+        <h3 class="font-semibold text-white">Indian Market Pulse (${d.session.current_ist})</h3>
+        <div class="text-emerald-400 font-medium">${d.session.session_status}</div>
+        <div class="grid grid-cols-2 gap-2">${d.indices.map(i => `<div class="p-2 rounded bg-slate-950 border border-slate-800">${i.name}: <strong>${i.close}</strong> (${i.pct_change >= 0 ? "+" : ""}${i.pct_change}%)</div>`).join("")}</div>
+        <div class="text-slate-400">${d.derivatives_and_institutional.option_chain_oi_pcr.reason}</div>
+      `;
+    }
+
+    async function loadIntelAlerts() {
+      const res = await fetch("/api/intelligence/alerts");
+      const rows = await res.json();
+      document.getElementById("intelAlertsList").innerHTML = rows.length ? rows.map(r => `
+        <div class="p-2 rounded bg-slate-950 border border-slate-800 flex justify-between items-center">
+          <span><strong class="${r.triggered ? "text-amber-300" : "text-slate-300"}">${r.triggered ? "TRIGGERED" : "WATCHING"}</strong> · ${r.message}</span>
+          <button onclick="deleteIntelAlert(${r.id})" class="text-rose-400 hover:underline">Del</button>
+        </div>
+      `).join("") : "<div class='text-slate-500'>No alert rules yet.</div>";
+    }
+
+    async function createIntelAlert(e) {
+      e.preventDefault();
+      await fetch("/api/intelligence/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: document.getElementById("alSym").value,
+          alert_type: document.getElementById("alType").value,
+          threshold: Number(document.getElementById("alThresh").value) || 0,
+        })
+      });
+      await loadIntelAlerts();
+    }
+
+    async function deleteIntelAlert(id) {
+      await fetch(`/api/intelligence/alerts/${id}`, { method: "DELETE" });
+      await loadIntelAlerts();
+    }
+
+    async function askGlobalAnalystUI(e) {
+      e.preventDefault();
+      const q = document.getElementById("gaQuestion").value.trim();
+      const res = await fetch("/api/intelligence/global-analyst", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q })
+      });
+      const d = await res.json();
+      if (!res.ok) return;
+      document.getElementById("gaAnswerBox").innerHTML = `
+        <div class="text-emerald-400 font-semibold">${d.instrument} (${d.exchange} · ${d.currency} · ${d.timezone})</div>
+        <div><strong>Verified Data:</strong> ${d.sections.verified_market_data}</div>
+        <div><strong>Calculated Indicators:</strong> ${d.sections.calculated_indicators}</div>
+        <div><strong>Interpretation:</strong> ${d.sections.ai_interpretation}</div>
+        <div class="text-slate-500">${d.disclaimer}</div>
+      `;
     }
 
     function closeCompanyModal() {

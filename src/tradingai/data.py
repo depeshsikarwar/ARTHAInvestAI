@@ -169,7 +169,7 @@ class MarketDataService:
                 cached = pd.read_sql_query(query, con, params=(sym, start_dt, end_dt))
 
         if len(cached) >= 60:
-            return cached
+            return cached.dropna(subset=["open", "high", "low", "close"]).reset_index(drop=True)
 
         df: pd.DataFrame | None = None
         source = "yfinance"
@@ -177,7 +177,13 @@ class MarketDataService:
             try:
                 import yfinance as yf
 
-                hist = yf.Ticker(f"{sym}.NS").history(start=start_dt, end=end_dt, auto_adjust=True)
+                # Global US/Crypto/Forex/Commodity tickers don't use .NS suffix
+                global_known = {
+                    "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "TSLA", "META",
+                    "BTC-USD", "ETH-USD", "USDINR=X", "EURUSD=X", "GC=F", "CL=F",
+                }
+                yf_ticker = sym if (sym in global_known or "." in sym or "=" in sym or "-" in sym) else f"{sym}.NS"
+                hist = yf.Ticker(yf_ticker).history(start=start_dt, end=end_dt, auto_adjust=True)
                 if not hist.empty:
                     hist = hist.reset_index()
                     date_col = "Date" if "Date" in hist.columns else hist.columns[0]
@@ -190,7 +196,7 @@ class MarketDataService:
                             "close": hist["Close"].round(2),
                             "volume": hist["Volume"].fillna(0).astype(int),
                         }
-                    )
+                    ).dropna(subset=["open", "high", "low", "close"])
             except Exception:
                 df = None
 
@@ -200,6 +206,8 @@ class MarketDataService:
 
         if df is None or df.empty:
             return pd.DataFrame(columns=["date", "open", "high", "low", "close", "volume"])
+
+        df = df.dropna(subset=["open", "high", "low", "close"]).reset_index(drop=True)
 
         if self.use_duckdb:
             with duckdb.connect(str(self.db_path)) as con:
