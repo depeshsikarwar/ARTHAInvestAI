@@ -40,6 +40,7 @@ from tradingai.db import (
     AlertRuleRecord,
     AuditLogRecord,
     BacktestRunRecord,
+    JournalEntryRecord,
     PaperAccount,
     PaperOrderRecord,
     PaperPositionRecord,
@@ -68,6 +69,8 @@ from tradingai.intelligence import (
     run_ai_scanner,
     run_time_machine,
 )
+from tradingai.intelligence.health_monitor import run_system_health_checks
+from tradingai.intelligence.institutional import get_institutional_activity
 from tradingai.markets import get_market_dashboard, get_market_movers, global_search
 from tradingai.risk_engine import PortfolioState, RiskGuardian, RiskLimits, TradeProposal
 from tradingai.screener import NSE_INSTRUMENTS, get_company_detail, screen_strategy
@@ -173,6 +176,16 @@ class AlertCreateRequest(BaseModel):
 
 class GlobalAnalystRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=1000)
+
+
+class JournalEntryRequest(BaseModel):
+    symbol: str = Field(..., min_length=1, max_length=32)
+    side: Literal["BUY", "SELL"] = "BUY"
+    setup_type: str = Field(default="Custom", max_length=64)
+    thesis: str = Field(default="", max_length=2000)
+    outcome: Literal["OPEN", "WIN", "LOSS", "SCRATCH"] = "OPEN"
+    pnl_inr: float = 0.0
+    lessons: str = Field(default="", max_length=2000)
 
 
 def _get_or_create_paper_account(db: Session, user_id: int) -> PaperAccount:
@@ -677,6 +690,77 @@ def api_intel_delete_alert(
     db.query(AlertRuleRecord).filter(AlertRuleRecord.id == alert_id, AlertRuleRecord.user_id == user.id).delete()
     db.commit()
     return {"deleted": True, "id": alert_id}
+
+
+@app.get("/api/intelligence/institutional")
+def api_intel_institutional(region: Literal["IN", "US"] = "IN") -> dict[str, object]:
+    return get_institutional_activity(region=region)
+
+
+@app.get("/api/intelligence/health-monitor")
+def api_intel_health_monitor(db: Session = Depends(get_session)) -> dict[str, object]:
+    return run_system_health_checks(db=db, data_service=data_service)
+
+
+@app.get("/api/intelligence/journal")
+def api_intel_get_journal(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> list[dict[str, object]]:
+    rows = (
+        db.query(JournalEntryRecord)
+        .filter(JournalEntryRecord.user_id == user.id)
+        .order_by(JournalEntryRecord.id.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "symbol": r.symbol,
+            "side": r.side,
+            "setup_type": r.setup_type,
+            "thesis": r.thesis,
+            "outcome": r.outcome,
+            "pnl_inr": r.pnl_inr,
+            "lessons": r.lessons,
+            "created_at": r.created_at.isoformat(timespec="seconds"),
+        }
+        for r in rows
+    ]
+
+
+@app.post("/api/intelligence/journal")
+def api_intel_create_journal(
+    req: JournalEntryRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    rec = JournalEntryRecord(
+        user_id=user.id,
+        symbol=req.symbol.strip().upper(),
+        side=req.side,
+        setup_type=req.setup_type,
+        thesis=req.thesis,
+        outcome=req.outcome,
+        pnl_inr=req.pnl_inr,
+        lessons=req.lessons,
+    )
+    db.add(rec)
+    db.commit()
+    db.refresh(rec)
+    return {"id": rec.id, "symbol": rec.symbol, "outcome": rec.outcome}
+
+
+@app.delete("/api/intelligence/journal/{entry_id}")
+def api_intel_delete_journal(
+    entry_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    db.query(JournalEntryRecord).filter(JournalEntryRecord.id == entry_id, JournalEntryRecord.user_id == user.id).delete()
+    db.commit()
+    return {"deleted": True, "id": entry_id}
 
 
 def _serialize_strategy(db: Session, r: StrategyRecord) -> dict[str, object]:

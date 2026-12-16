@@ -131,6 +131,8 @@
           <button onclick="switchIntelPanel('budget')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Budget &amp; Risk</button>
           <button onclick="switchIntelPanel('india')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">India Pulse &amp; Alerts</button>
           <button onclick="switchIntelPanel('analyst')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Global Analyst</button>
+          <button onclick="switchIntelPanel('journal')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Trading Journal</button>
+          <button onclick="switchIntelPanel('health')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">System Health</button>
         </div>
       </div>
 
@@ -227,6 +229,30 @@
           <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Ask Global Analyst</button>
         </form>
         <div id="gaAnswerBox" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2"></div>
+      </div>
+
+      <!-- 7. Trading Journal -->
+      <div id="intel-journal" class="hidden space-y-4 text-xs">
+        <form onsubmit="createJournalEntry(event)" class="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <input id="jSym" value="TCS" placeholder="Symbol" class="rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5 uppercase" required />
+          <select id="jSide" class="rounded bg-slate-950 border border-slate-700 px-2 py-1.5"><option value="BUY">BUY</option><option value="SELL">SELL</option></select>
+          <input id="jSetup" value="Breakout" placeholder="Setup" class="rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5" />
+          <select id="jOutcome" class="rounded bg-slate-950 border border-slate-700 px-2 py-1.5"><option value="OPEN">OPEN</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="SCRATCH">SCRATCH</option></select>
+          <input id="jPnl" type="number" step="0.01" value="0" placeholder="P&amp;L ₹" class="rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5" />
+          <button type="submit" class="rounded bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-1.5">Log Trade</button>
+          <input id="jThesis" placeholder="Thesis / Reason for trade..." class="col-span-2 sm:col-span-3 rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5" />
+          <input id="jLessons" placeholder="Lessons / Review notes..." class="col-span-2 sm:col-span-3 rounded bg-slate-950 border border-slate-700 px-2.5 py-1.5" />
+        </form>
+        <div id="intelJournalList" class="space-y-2"></div>
+      </div>
+
+      <!-- 8. System Health & Data Quality Monitor -->
+      <div id="intel-health" class="hidden space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="healthSummaryBar" class="text-slate-300">Click "Run Live Health Checks" to verify every ARTHA module.</div>
+          <button onclick="runSystemHealthUI()" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Run Live Health Checks</button>
+        </div>
+        <div id="healthChecksGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
       </div>
     </section>
 
@@ -1576,13 +1602,15 @@
     }
 
     function switchIntelPanel(panel) {
-      ["scanner", "planners", "timemachine", "budget", "india", "analyst"].forEach(p => {
+      ["scanner", "planners", "timemachine", "budget", "india", "analyst", "journal", "health"].forEach(p => {
         document.getElementById(`intel-${p}`).classList.toggle("hidden", p !== panel);
       });
       if (panel === "india") {
         loadIndianPulse();
         loadIntelAlerts();
       }
+      if (panel === "journal") loadJournalUI();
+      if (panel === "health") runSystemHealthUI();
     }
 
     async function runIntelScanner() {
@@ -1747,6 +1775,61 @@
         <div><strong>Interpretation:</strong> ${d.sections.ai_interpretation}</div>
         <div class="text-slate-500">${d.disclaimer}</div>
       `;
+    }
+
+    async function loadJournalUI() {
+      const res = await fetch("/api/intelligence/journal");
+      const rows = await res.json();
+      document.getElementById("intelJournalList").innerHTML = rows.length ? rows.map(r => `
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex justify-between items-start gap-3">
+          <div>
+            <div class="font-semibold text-white">${r.side} ${r.symbol} · ${r.setup_type} <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 ml-1">${r.outcome}</span></div>
+            <div class="text-slate-400 mt-0.5">${r.thesis || "No thesis"} ${r.lessons ? `· Lesson: ${r.lessons}` : ""}</div>
+          </div>
+          <button onclick="deleteJournalEntry(${r.id})" class="text-rose-400 hover:underline">Delete</button>
+        </div>
+      `).join("") : "<div class='text-slate-500'>No journal entries yet.</div>";
+    }
+
+    async function createJournalEntry(e) {
+      e.preventDefault();
+      await fetch("/api/intelligence/journal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          symbol: document.getElementById("jSym").value,
+          side: document.getElementById("jSide").value,
+          setup_type: document.getElementById("jSetup").value,
+          outcome: document.getElementById("jOutcome").value,
+          pnl_inr: Number(document.getElementById("jPnl").value) || 0,
+          thesis: document.getElementById("jThesis").value,
+          lessons: document.getElementById("jLessons").value,
+        })
+      });
+      await loadJournalUI();
+    }
+
+    async function deleteJournalEntry(id) {
+      await fetch(`/api/intelligence/journal/${id}`, { method: "DELETE" });
+      await loadJournalUI();
+    }
+
+    async function runSystemHealthUI() {
+      const res = await fetch("/api/intelligence/health-monitor");
+      const d = await res.json();
+      const s = d.summary;
+      document.getElementById("healthSummaryBar").innerHTML =
+        `PASS: <strong class="text-emerald-400">${s.PASS}</strong> · FAIL: <strong class="text-rose-400">${s.FAIL}</strong> · WARNING: <strong class="text-amber-300">${s.WARNING}</strong> · NOT CONFIGURED: <strong class="text-slate-300">${s["NOT CONFIGURED"]}</strong> (Checked ${d.checked_at})`;
+      document.getElementById("healthChecksGrid").innerHTML = d.checks.map(c => {
+        const badge = c.status === "PASS" ? "bg-emerald-900/60 text-emerald-300" : c.status === "FAIL" ? "bg-rose-900/60 text-rose-300" : "bg-amber-900/50 text-amber-300";
+        return `
+          <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+            <div class="flex justify-between items-center"><span class="font-semibold text-white">${c.module_name}</span><span class="px-2 py-0.5 rounded text-[11px] font-semibold ${badge}">${c.status}</span></div>
+            <div class="text-slate-400">${c.test_name} (${c.duration_ms} ms)</div>
+            <div class="text-slate-300">${c.details}</div>
+          </div>
+        `;
+      }).join("");
     }
 
     function closeCompanyModal() {

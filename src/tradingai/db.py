@@ -124,6 +124,21 @@ class AlertRuleRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class JournalEntryRecord(Base):
+    __tablename__ = "trading_journal"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    symbol: Mapped[str] = mapped_column(String(32), index=True)
+    side: Mapped[str] = mapped_column(String(8), default="BUY")
+    setup_type: Mapped[str] = mapped_column(String(64), default="Custom")
+    thesis: Mapped[str] = mapped_column(Text, default="")
+    outcome: Mapped[str] = mapped_column(String(32), default="OPEN")  # OPEN, WIN, LOSS, SCRATCH
+    pnl_inr: Mapped[float] = mapped_column(Float, default=0.0)
+    lessons: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 class BacktestRunRecord(Base):
     __tablename__ = "backtest_runs"
 
