@@ -32,6 +32,7 @@ from tradingai.auth import (
     verify_password,
 )
 from tradingai.backtester import run_backtest
+from tradingai.brokers import get_broker_status
 from tradingai.compiler import compile_strategy
 from tradingai.costs import compute_trade_costs
 from tradingai.data import MarketDataService
@@ -245,13 +246,19 @@ def _paper_summary_from_db(db: Session, acc: PaperAccount) -> dict[str, object]:
             }
         )
     total_equity = acc.cash + holdings_value
+    unrealized_total = round(sum((p.last_price - p.avg_price) * p.quantity for p in positions), 2)
+    total_pnl = round(total_equity - acc.initial_capital, 2)
+    realized_pnl = round(total_pnl - unrealized_total, 2)
     return {
         "mode": "PAPER_TRADING_ONLY",
+        "broker_banner": get_broker_status()["banner"],
         "initial_capital": round(acc.initial_capital, 2),
         "cash": round(acc.cash, 2),
         "holdings_value": round(holdings_value, 2),
         "total_equity": round(total_equity, 2),
-        "total_pnl": round(total_equity - acc.initial_capital, 2),
+        "total_pnl": total_pnl,
+        "realized_pnl": realized_pnl,
+        "unrealized_pnl": unrealized_total,
         "positions": pos_list,
         "orders": [
             {
@@ -589,8 +596,18 @@ def api_intel_scanner(
 
 
 @app.get("/api/intelligence/news")
-def api_intel_news(symbol: str | None = None) -> dict[str, object]:
-    return get_news_intelligence(symbol)
+def api_intel_news(
+    symbol: str | None = None,
+    region: Literal["ALL", "IN", "GLOBAL"] = "ALL",
+    refresh: bool = False,
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    return get_news_intelligence(symbol=symbol, region=region, db=db, refresh=refresh)
+
+
+@app.get("/api/brokers/status")
+def api_brokers_status() -> dict[str, object]:
+    return get_broker_status()
 
 
 @app.get("/api/intelligence/entry-plan/{symbol}")
@@ -1256,6 +1273,18 @@ def api_paper_order(
         status="FILLED_PAPER",
     )
     db.add(order_rec)
+    # Automatically log simulated trade in Trading Journal
+    db.add(
+        JournalEntryRecord(
+            user_id=user.id,
+            symbol=sym,
+            side=req.side,
+            setup_type=f"Paper {req.order_type}",
+            thesis=f"Auto-logged simulated {req.side} {req.quantity} {sym} @ ₹{round(fill_px, 2)} (Charges ₹{costs.total})",
+            outcome="OPEN" if req.side == "BUY" else "WIN",
+            pnl_inr=0.0,
+        )
+    )
     db.commit()
 
     return {

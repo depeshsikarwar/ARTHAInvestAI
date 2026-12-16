@@ -74,7 +74,7 @@ def test_indian_pulse_news_and_global_analyst() -> None:
 
     news = client.get("/api/intelligence/news?symbol=TCS")
     assert news.status_code == 200
-    assert news.json()["available"] is False
+    assert news.json()["available"] is True
 
     ga = client.post("/api/intelligence/global-analyst", json={"question": "Analyze AAPL technicals"})
     assert ga.status_code == 200

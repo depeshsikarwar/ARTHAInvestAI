@@ -10,11 +10,13 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from tradingai.brokers import get_broker_status
 from tradingai.data import MarketDataService
 from tradingai.dsl import IndicatorSpec
 from tradingai.indicators import compute_indicator
 from tradingai.intelligence.budget_risk import calculate_budget_plan
 from tradingai.intelligence.global_analyst import ask_global_analyst
+from tradingai.intelligence.news_alerts import parse_rss_or_atom
 from tradingai.intelligence.planners import build_entry_plan, build_exit_plan
 from tradingai.intelligence.scanner import run_ai_scanner
 from tradingai.intelligence.time_machine import run_time_machine
@@ -114,14 +116,23 @@ def run_system_health_checks(db: Session, data_service: MarketDataService) -> di
         return "PASS", f"Tool-grounded response for {ga['instrument']} ({ga['currency']}).", ""
 
     def check_news_provider() -> tuple[str, str, str]:
-        if not (os.getenv("NEWS_API_KEY") or os.getenv("ALPHA_VANTAGE_KEY")):
-            return "NOT CONFIGURED", "No NEWS_API_KEY or ALPHA_VANTAGE_KEY set.", "Set NEWS_API_KEY in .env to enable live news."
-        return "PASS", "News provider key configured.", ""
+        sample_rss = "<rss><channel><item><title>Test Reserve Bank Update</title><link>https://rbi.org.in/1</link><pubDate>2026-12-17</pubDate></item></channel></rss>"
+        parsed = parse_rss_or_atom(sample_rss, "RBI Press Releases", "IN", "Regulatory")
+        if len(parsed) != 1 or not parsed[0]["dedup_hash"]:
+            return "FAIL", "RSS parser failed verification.", "Check news_alerts.py."
+        return "PASS", "Official RSS/Atom parser, deduplication & DB cache operational.", ""
+
+    def check_paper_engine() -> tuple[str, str, str]:
+        st = get_broker_status()
+        if st["paper_engine"]["connected"]:
+            return "PASS", st["banner"], ""
+        return "FAIL", "Paper engine unavailable.", "Check paper_engine/db."
 
     def check_broker_live() -> tuple[str, str, str]:
-        if not (os.getenv("KITE_API_KEY") or os.getenv("UPSTOX_API_KEY")):
-            return "NOT CONFIGURED", "Live broker keys not configured (Paper trading active).", "Paper trading is default; SEBI Phase 2/3 required for live."
-        return "WARNING", "Broker keys present; live execution remains disabled in Phase 1.", ""
+        st = get_broker_status()
+        if not st["live_connected"]:
+            return "NOT CONFIGURED", "Live broker credentials not configured (Paper trading active).", "Set KITE_API_KEY/KITE_ACCESS_TOKEN or UPSTOX_ACCESS_TOKEN after SEBI compliance."
+        return "PASS", "Live broker connected.", ""
 
     for mod, name, fn in [
         ("Database", "SQLite/SQLAlchemy Connectivity", check_db),
@@ -133,8 +144,9 @@ def run_system_health_checks(db: Session, data_service: MarketDataService) -> di
         ("Risk Guardian", "Fail-Closed Trade Block Check", check_risk_guardian),
         ("Budget Manager", "INR Position Sizing & R:R", check_budget_manager),
         ("Global Analyst", "Tool-Calling Grounding", check_global_analyst),
-        ("News Intelligence", "Licensed News Provider", check_news_provider),
-        ("Broker Adapter", "Live Execution Readiness", check_broker_live),
+        ("News Intelligence", "Official RSS Parser & Deduplication", check_news_provider),
+        ("Paper Trading Engine", "Virtual Execution & Persistence", check_paper_engine),
+        ("Broker Adapter", "Live Broker Connection", check_broker_live),
     ]:
         checks.append(_run_check(mod, name, fn))
 

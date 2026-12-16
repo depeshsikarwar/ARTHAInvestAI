@@ -139,6 +139,24 @@ class JournalEntryRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
+class NewsArticleRecord(Base):
+    __tablename__ = "news_articles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dedup_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(64), index=True)
+    region: Mapped[str] = mapped_column(String(16), default="IN")  # IN or GLOBAL
+    category: Mapped[str] = mapped_column(String(32), default="Market")
+    symbol: Mapped[str] = mapped_column(String(32), default="MARKET", index=True)
+    title: Mapped[str] = mapped_column(String(500))
+    url: Mapped[str] = mapped_column(String(1000))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    sentiment: Mapped[str] = mapped_column(String(16), default="Neutral")
+    confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    published_at: Mapped[str] = mapped_column(String(64), default="")
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
 class BacktestRunRecord(Base):
     __tablename__ = "backtest_runs"
 

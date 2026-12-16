@@ -126,6 +126,7 @@
         </div>
         <div class="flex flex-wrap gap-1.5 text-xs">
           <button onclick="switchIntelPanel('scanner')" class="intel-btn px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium">Scanner</button>
+          <button onclick="switchIntelPanel('news')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">News Intel</button>
           <button onclick="switchIntelPanel('planners')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Entry / Exit</button>
           <button onclick="switchIntelPanel('timemachine')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Time Machine</button>
           <button onclick="switchIntelPanel('budget')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Budget &amp; Risk</button>
@@ -161,6 +162,22 @@
         </div>
         <div id="intelScanMeta" class="text-xs text-slate-400"></div>
         <div id="intelScanResults" class="overflow-x-auto"></div>
+      </div>
+
+      <!-- 1B. AI News Intelligence -->
+      <div id="intel-news" class="hidden space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <select id="newsRegion" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100">
+            <option value="ALL">All Markets (India + Global)</option>
+            <option value="IN">India (RBI / NSE / Company)</option>
+            <option value="GLOBAL">Global (SEC EDGAR / US)</option>
+          </select>
+          <input id="newsSymbol" type="text" placeholder="Optional symbol (e.g. TCS, AAPL)" class="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-slate-100 uppercase" />
+          <button onclick="loadNewsIntelUI(false)" class="rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium px-4 py-2">Filter Cached News</button>
+          <button onclick="loadNewsIntelUI(true)" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2">Fetch Official RSS Feeds</button>
+        </div>
+        <div id="newsMetaBar" class="text-slate-400"></div>
+        <div id="newsArticlesList" class="space-y-2.5"></div>
       </div>
 
       <!-- 2. Entry & Exit Planners -->
@@ -667,7 +684,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-lg font-semibold text-slate-900">Paper Trading Portfolio (Virtual Money)</h2>
-              <p class="text-xs text-slate-500">Practice buying and selling NSE stocks with zero real financial risk.</p>
+              <p id="brokerStatusBanner" class="text-xs text-amber-700 font-medium">PAPER TRADING ACTIVE — LIVE BROKER NOT CONNECTED</p>
             </div>
             <button onclick="resetPaper()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs hover:bg-slate-100">Reset to ₹1,00,000</button>
           </div>
@@ -1602,9 +1619,10 @@
     }
 
     function switchIntelPanel(panel) {
-      ["scanner", "planners", "timemachine", "budget", "india", "analyst", "journal", "health"].forEach(p => {
+      ["scanner", "news", "planners", "timemachine", "budget", "india", "analyst", "journal", "health"].forEach(p => {
         document.getElementById(`intel-${p}`).classList.toggle("hidden", p !== panel);
       });
+      if (panel === "news") loadNewsIntelUI(false);
       if (panel === "india") {
         loadIndianPulse();
         loadIntelAlerts();
@@ -1814,6 +1832,30 @@
       await loadJournalUI();
     }
 
+    async function loadNewsIntelUI(refresh) {
+      const region = document.getElementById("newsRegion").value;
+      const sym = document.getElementById("newsSymbol").value.trim();
+      const q = new URLSearchParams({ region, refresh: String(refresh) });
+      if (sym) q.set("symbol", sym);
+      const res = await fetch(`/api/intelligence/news?${q.toString()}`);
+      const d = await res.json();
+      const srcInfo = (d.refresh_meta?.sources || []).map(s => `${s.source}: ${s.status}`).join(" · ");
+      document.getElementById("newsMetaBar").textContent = `${d.count} cached/retrieved article(s). ${srcInfo ? `[${srcInfo}] ` : ""}${d.note}`;
+      document.getElementById("newsArticlesList").innerHTML = d.articles.length ? d.articles.map(a => {
+        const badge = a.sentiment === "Bullish" ? "bg-emerald-900/60 text-emerald-300" : a.sentiment === "Bearish" ? "bg-rose-900/60 text-rose-300" : "bg-slate-800 text-slate-300";
+        return `
+          <article class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+            <div class="flex flex-wrap justify-between gap-2">
+              <a href="${a.url}" target="_blank" rel="noopener noreferrer" class="font-semibold text-white hover:text-emerald-400">${a.title} ↗</a>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${badge}">${a.sentiment} (${Math.round(a.confidence * 100)}%)</span>
+            </div>
+            <div class="text-slate-400">${a.source} · ${a.region} · ${a.category} · Published: ${a.published_at || "N/A"}</div>
+            <p class="text-slate-300">${a.summary}</p>
+          </article>
+        `;
+      }).join("") : "<div class='text-slate-500 py-4'>No cached news articles yet. Click \"Fetch Official RSS Feeds\" to retrieve RBI &amp; SEC EDGAR feeds.</div>";
+    }
+
     async function runSystemHealthUI() {
       const res = await fetch("/api/intelligence/health-monitor");
       const d = await res.json();
@@ -1951,6 +1993,7 @@
     }
 
     function renderPaper(p) {
+      if (p.broker_banner) document.getElementById("brokerStatusBanner").textContent = p.broker_banner;
       document.getElementById("paperSummaryCards").innerHTML = [
         ["Virtual Cash", `₹${p.cash.toLocaleString("en-IN")}`],
         ["Invested Value", `₹${p.holdings_value.toLocaleString("en-IN")}`],
