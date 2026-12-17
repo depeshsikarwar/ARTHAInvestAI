@@ -3,11 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("artha-color-scheme");
+      if (savedScheme) document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+    } catch {}
+  </script>
   <title>ARTHA — Financial Intelligence That Speaks Human</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+    }
+    html:has(> head > meta[name="color-scheme"][content="dark"]) body {
+      background-color: #060a14;
+      color: #f1f5f9;
+    }
+    html:has(> head > meta[name="color-scheme"][content="dark"]) .artha-card {
+      background-color: #0f172a;
+      border-color: #1e293b;
+      color: #e2e8f0;
+    }
+    html:has(> head > meta[name="color-scheme"][content="dark"]) .artha-card h1,
+    html:has(> head > meta[name="color-scheme"][content="dark"]) .artha-card h2,
+    html:has(> head > meta[name="color-scheme"][content="dark"]) .artha-card h3 {
+      color: #f8fafc;
+    }
+    html:has(> head > meta[name="color-scheme"][content="dark"]) .artha-soft {
+      background-color: #0b1120;
+      border-color: #1e293b;
+      color: #cbd5e1;
+    }
+    .nav-tab { position: relative; }
+    .nav-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid #34d399;
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased transition-colors">
   <!-- Unified Navigation Bar -->
   <header class="bg-[#0b132b] text-white sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
@@ -30,15 +68,19 @@
       <div class="flex items-center gap-2">
         <!-- Beginner / Advanced Mode Switch -->
         <div class="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700" role="group" aria-label="Experience Mode">
-          <button id="modeBeginnerBtn" onclick="setMode('beginner')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition">Beginner</button>
-          <button id="modeAdvancedBtn" onclick="setMode('advanced')" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition">Advanced</button>
+          <button type="button" id="modeBeginnerBtn" onclick="setMode('beginner')" aria-pressed="true" class="px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition">Beginner</button>
+          <button type="button" id="modeAdvancedBtn" onclick="setMode('advanced')" aria-pressed="false" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition">Advanced</button>
         </div>
 
-        <button onclick="switchTab('paper')" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200" title="Notifications &amp; Safety Alerts" aria-label="Notifications">
+        <button type="button" id="themeToggleBtn" onclick="toggleColorTheme()" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200" title="Toggle Dark/Light Theme" aria-label="Toggle Theme">
+          🌗
+        </button>
+
+        <button type="button" onclick="switchTab('paper')" class="px-2.5 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200" title="Notifications &amp; Safety Alerts" aria-label="Notifications">
           🔔 <span id="notifCount" class="text-emerald-400 font-semibold">0</span>
         </button>
 
-        <button id="killSwitchBtn" onclick="toggleKillSwitch()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+        <button type="button" id="killSwitchBtn" onclick="toggleKillSwitch()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
           Safety Pause: OFF
         </button>
       </div>
@@ -46,26 +88,43 @@
 
     <!-- Primary Unified Navigation -->
     <nav class="max-w-7xl mx-auto px-4 flex gap-1 border-t border-slate-800/80 text-xs sm:text-sm overflow-x-auto" aria-label="Main Navigation">
-      <button onclick="switchTab('home')" id="tab-home" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-emerald-400 text-white whitespace-nowrap">Overview</button>
-      <button onclick="switchTab('intelligence')" id="tab-intelligence" class="nav-tab px-3 py-2.5 font-semibold border-b-2 border-transparent text-emerald-300 hover:text-white whitespace-nowrap">AI Trading Intelligence</button>
-      <button onclick="switchTab('gainers')" id="tab-gainers" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Top Gainers</button>
-      <button onclick="switchTab('losers')" id="tab-losers" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Top Losers</button>
-      <button onclick="switchTab('markets')" id="tab-markets" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Markets</button>
-      <button onclick="switchTab('strategies')" id="tab-strategies" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Stock Screener</button>
-      <button onclick="switchTab('ai')" id="tab-ai" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">AI Studio</button>
-      <button onclick="switchTab('paper')" id="tab-paper" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Portfolio</button>
-      <button onclick="switchTab('learn')" id="tab-learn" class="nav-tab px-3 py-2.5 font-medium border-b-2 border-transparent text-slate-300 hover:text-white whitespace-nowrap">Learn</button>
+      <button type="button" onclick="switchTab('home')" id="tab-home" aria-selected="true" class="nav-tab px-3 py-2.5 font-medium text-white whitespace-nowrap">Overview</button>
+      <button type="button" onclick="switchTab('intelligence')" id="tab-intelligence" aria-selected="false" class="nav-tab px-3 py-2.5 font-semibold text-emerald-300 hover:text-white whitespace-nowrap">AI Trading Intelligence</button>
+      <button type="button" onclick="switchTab('gainers')" id="tab-gainers" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">Top Gainers</button>
+      <button type="button" onclick="switchTab('losers')" id="tab-losers" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">Top Losers</button>
+      <button type="button" onclick="switchTab('markets')" id="tab-markets" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">Markets</button>
+      <button type="button" onclick="switchTab('strategies')" id="tab-strategies" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">Stock Screener</button>
+      <button type="button" onclick="switchTab('ai')" id="tab-ai" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">AI Studio</button>
+      <button type="button" onclick="switchTab('paper')" id="tab-paper" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">Portfolio</button>
+      <button type="button" onclick="switchTab('learn')" id="tab-learn" aria-selected="false" class="nav-tab px-3 py-2.5 font-medium text-slate-300 hover:text-white whitespace-nowrap">Learn</button>
     </nav>
   </header>
+
+  <!-- Active Mode Banner & Toast -->
+  <div id="modeStatusBar" class="bg-emerald-950/90 text-emerald-100 border-b border-emerald-800/60 text-xs">
+    <div class="max-w-7xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2">
+      <span id="modeStatusText">🌱 <strong>Beginner Mode Active:</strong> Guided workflows, plain-English explanations, and simplified controls.</span>
+      <button type="button" id="modeQuickToggle" onclick="setMode('advanced')" class="text-emerald-300 hover:text-white underline font-medium">Switch to Advanced Quant Mode →</button>
+    </div>
+  </div>
+  <div id="toastBanner" role="status" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl border border-emerald-500/40"></div>
 
   <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
     <!-- TAB 1: FRIENDLY HOME DASHBOARD -->
     <section id="view-home" class="space-y-6">
       <!-- Welcome & Quick Actions -->
-      <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-        <div class="space-y-1">
-          <h1 class="text-2xl font-bold text-slate-900">Welcome to ARTHA!</h1>
-          <p class="text-slate-600 text-sm">Describe any investing idea in plain English. We'll help you build clear rules, test them on past market data, check risks, and practice with virtual paper money.</p>
+      <div class="artha-card bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="space-y-1">
+            <h1 class="text-2xl font-bold text-slate-900">Welcome to ARTHA!</h1>
+            <p class="text-slate-600 text-sm">Describe any investing idea in plain English. We'll help you build clear rules, test them on past market data, check risks, and practice with virtual paper money.</p>
+          </div>
+          <div class="beginner-only text-xs px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+            Guided Path: Learn → AI Studio → Paper Portfolio
+          </div>
+          <div class="advanced-only hidden text-xs px-3 py-1.5 rounded-xl bg-slate-900 text-emerald-300 border border-slate-700 font-mono">
+            Quant Terminal: Scanner · Monte Carlo · Risk Engine
+          </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
           <button onclick="openAiWithPrompt('I want to create a trading strategy.')" class="text-left p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-50 transition focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -125,15 +184,15 @@
           <p class="text-xs text-slate-400 mt-0.5">Global Scanner · Entry/Exit Planners · 10,000-Path Time Machine · Budget &amp; Risk · Indian Market Pulse · Alerts</p>
         </div>
         <div class="flex flex-wrap gap-1.5 text-xs">
-          <button onclick="switchIntelPanel('scanner')" class="intel-btn px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium">Scanner</button>
-          <button onclick="switchIntelPanel('news')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">News Intel</button>
-          <button onclick="switchIntelPanel('planners')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Entry / Exit</button>
-          <button onclick="switchIntelPanel('timemachine')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Time Machine</button>
-          <button onclick="switchIntelPanel('budget')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Budget &amp; Risk</button>
-          <button onclick="switchIntelPanel('india')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">India Pulse &amp; Alerts</button>
-          <button onclick="switchIntelPanel('analyst')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Global Analyst</button>
-          <button onclick="switchIntelPanel('journal')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Trading Journal</button>
-          <button onclick="switchIntelPanel('health')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">System Health</button>
+          <button type="button" id="intel-btn-scanner" onclick="switchIntelPanel('scanner')" class="intel-btn px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium">Scanner</button>
+          <button type="button" id="intel-btn-news" onclick="switchIntelPanel('news')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">News Intel</button>
+          <button type="button" id="intel-btn-planners" onclick="switchIntelPanel('planners')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Entry / Exit</button>
+          <button type="button" id="intel-btn-timemachine" onclick="switchIntelPanel('timemachine')" class="advanced-only hidden intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Time Machine (10k MC)</button>
+          <button type="button" id="intel-btn-budget" onclick="switchIntelPanel('budget')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Budget &amp; Risk</button>
+          <button type="button" id="intel-btn-india" onclick="switchIntelPanel('india')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">India Pulse &amp; Alerts</button>
+          <button type="button" id="intel-btn-analyst" onclick="switchIntelPanel('analyst')" class="intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Global Analyst</button>
+          <button type="button" id="intel-btn-journal" onclick="switchIntelPanel('journal')" class="advanced-only hidden intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">Trading Journal</button>
+          <button type="button" id="intel-btn-health" onclick="switchIntelPanel('health')" class="advanced-only hidden intel-btn px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">System Health</button>
         </div>
       </div>
 
@@ -310,8 +369,8 @@
               <button onclick="loadStockChart('MAX')" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100">MAX</button>
             </div>
             <div class="flex items-center gap-2">
-              <label class="text-xs flex items-center gap-1"><input type="checkbox" id="overlaySma20" onchange="renderStockChart()" /> SMA 20</label>
-              <label class="text-xs flex items-center gap-1"><input type="checkbox" id="overlayEma50" onchange="renderStockChart()" /> EMA 50</label>
+              <label class="advanced-only hidden text-xs flex items-center gap-1"><input type="checkbox" id="overlaySma20" onchange="renderStockChart()" /> SMA 20</label>
+              <label class="advanced-only hidden text-xs flex items-center gap-1"><input type="checkbox" id="overlayEma50" onchange="renderStockChart()" /> EMA 50</label>
               <select id="stockChartType" onchange="renderStockChart()" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs">
                 <option value="candlestick">Candlestick</option>
                 <option value="area">Area</option>
@@ -475,7 +534,7 @@
             </select>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 text-xs">
+          <div class="advanced-only hidden flex flex-wrap items-center gap-3 text-xs">
             <label class="flex items-center gap-1.5">
               <span class="text-slate-600">Combine rules with:</span>
               <select id="editorLogic" onchange="scheduleAutoScreen()" class="rounded-lg border border-slate-300 px-2 py-1 font-medium">
@@ -508,7 +567,7 @@
           <div id="editorFeedback" class="text-xs text-slate-600"></div>
 
           <!-- Version History -->
-          <div class="pt-3 border-t border-slate-200 space-y-2">
+          <div class="advanced-only hidden pt-3 border-t border-slate-200 space-y-2">
             <h3 class="text-xs font-semibold text-slate-600">Version History</h3>
             <div id="versionHistoryList" class="space-y-1.5 max-h-36 overflow-y-auto text-xs"></div>
           </div>
@@ -729,8 +788,10 @@
           <h2 class="text-base font-semibold text-slate-900">Safety Rules (Risk Guardian)</h2>
           <p class="text-xs text-slate-600">ARTHA automatically checks every simulated order against your safety limits so one big bet cannot wipe out your account.</p>
           <div id="riskLimitsBox" class="text-xs space-y-1.5 text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
-          <h3 class="text-xs font-semibold text-slate-700 pt-2">Recent Safety Checks</h3>
-          <div id="riskDecisions" class="space-y-2 text-xs max-h-56 overflow-y-auto"></div>
+          <div class="advanced-only hidden space-y-2">
+            <h3 class="text-xs font-semibold text-slate-700 pt-2">Recent Safety Checks (Audit Log)</h3>
+            <div id="riskDecisions" class="space-y-2 text-xs max-h-56 overflow-y-auto"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -758,18 +819,76 @@
       cagr: "CAGR is the smoothed yearly growth rate over the test period."
     };
 
-    function setMode(mode) {
-      appMode = mode;
-      const isAdv = mode === "advanced";
-      document.getElementById("modeBeginnerBtn").className = isAdv
-        ? "px-3 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition"
-        : "px-3 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition";
-      document.getElementById("modeAdvancedBtn").className = isAdv
-        ? "px-3 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition"
-        : "px-3 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition";
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function toggleColorTheme() {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const current = meta.content === "dark" || (meta.content === "light dark" && osDark) ? "dark" : "light";
+      const next = current === "dark" ? "light" : "dark";
+      const sysDefault = osDark ? "dark" : "light";
+      if (next === sysDefault) {
+        try { localStorage.removeItem("artha-color-scheme"); } catch {}
+        meta.content = "light dark";
+        showToast("Theme reset to System preference");
+      } else {
+        try { localStorage.setItem("artha-color-scheme", next); } catch {}
+        meta.content = next;
+        showToast(`Theme switched to ${next === "dark" ? "Dark" : "Light"} Mode`);
+      }
+    }
+
+    function setMode(mode, silent = false) {
+      appMode = mode === "advanced" ? "advanced" : "beginner";
+      const isAdv = appMode === "advanced";
+      try { localStorage.setItem("artha-mode", appMode); } catch {}
+
+      const begBtn = document.getElementById("modeBeginnerBtn");
+      const advBtn = document.getElementById("modeAdvancedBtn");
+      begBtn.setAttribute("aria-pressed", String(!isAdv));
+      advBtn.setAttribute("aria-pressed", String(isAdv));
+
+      begBtn.className = isAdv
+        ? "px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition"
+        : "px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition shadow-sm";
+      advBtn.className = isAdv
+        ? "px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-600 text-white transition shadow-sm"
+        : "px-2.5 py-1 rounded-md text-xs font-medium text-slate-300 hover:text-white transition";
+
       document.querySelectorAll(".advanced-only").forEach(el => {
         el.classList.toggle("hidden", !isAdv);
       });
+      document.querySelectorAll(".beginner-only").forEach(el => {
+        el.classList.toggle("hidden", isAdv);
+      });
+
+      const bar = document.getElementById("modeStatusBar");
+      const txt = document.getElementById("modeStatusText");
+      const quickBtn = document.getElementById("modeQuickToggle");
+      if (bar && txt && quickBtn) {
+        if (isAdv) {
+          bar.className = "bg-slate-900 text-slate-200 border-b border-slate-700 text-xs";
+          txt.innerHTML = "⚡ <strong>Advanced Quant Mode Active:</strong> Quantitative metrics, chart overlays, AND/OR rules, 10k Monte Carlo &amp; System Health enabled.";
+          quickBtn.textContent = "Switch to Beginner Mode →";
+          quickBtn.onclick = () => setMode("beginner");
+        } else {
+          bar.className = "bg-emerald-950/90 text-emerald-100 border-b border-emerald-800/60 text-xs";
+          txt.innerHTML = "🌱 <strong>Beginner Mode Active:</strong> Guided workflows, plain-English explanations, and simplified controls.";
+          quickBtn.textContent = "Switch to Advanced Quant Mode →";
+          quickBtn.onclick = () => setMode("advanced");
+        }
+      }
+      if (!silent) {
+        showToast(isAdv ? "Advanced Mode: Quant metrics & full terminal tools unlocked" : "Beginner Mode: Plain-English guided interface active");
+      }
     }
 
     let activeMoversDirection = "gainers";
@@ -787,10 +906,10 @@
       ["home", "intelligence", "gainers", "losers", "markets", "strategies", "ai", "paper", "learn"].forEach(t => {
         const btn = document.getElementById(`tab-${t}`);
         if (!btn) return;
-        btn.classList.toggle("border-emerald-400", t === tab);
-        btn.classList.toggle("text-white", t === tab);
-        btn.classList.toggle("border-transparent", t !== tab);
-        btn.classList.toggle("text-slate-300", t !== tab);
+        const active = t === tab;
+        btn.setAttribute("aria-selected", String(active));
+        btn.classList.toggle("text-white", active);
+        btn.classList.toggle("text-slate-300", !active && t !== "intelligence");
       });
 
       if (tab === "intelligence") runIntelScanner();
@@ -1621,6 +1740,13 @@
     function switchIntelPanel(panel) {
       ["scanner", "news", "planners", "timemachine", "budget", "india", "analyst", "journal", "health"].forEach(p => {
         document.getElementById(`intel-${p}`).classList.toggle("hidden", p !== panel);
+        const btn = document.getElementById(`intel-btn-${p}`);
+        if (btn) {
+          btn.classList.toggle("bg-emerald-600", p === panel);
+          btn.classList.toggle("text-white", p === panel);
+          btn.classList.toggle("bg-slate-800", p !== panel);
+          btn.classList.toggle("text-slate-200", p !== panel);
+        }
       });
       if (panel === "news") loadNewsIntelUI(false);
       if (panel === "india") {
@@ -2014,6 +2140,7 @@
         : "<span class='text-slate-500'>You don't hold any simulated stocks yet.</span>";
     }
 
+    try { setMode(localStorage.getItem("artha-mode") || "beginner", true); } catch { setMode("beginner", true); }
     resetChat();
     loadHomeData();
     loadLearn();
