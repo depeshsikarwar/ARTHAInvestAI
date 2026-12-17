@@ -81,3 +81,23 @@ def test_indian_pulse_news_and_global_analyst() -> None:
     assert ga.json()["instrument"] == "AAPL"
     assert ga.json()["currency"] == "USD"
     assert len(ga.json()["tool_calls"]) >= 1
+
+    gm = client.get("/api/intelligence/scanner?universe=GLOBAL_MIX&setup=ALL")
+    assert gm.status_code == 200
+    assert gm.json()["matched_count"] > 0
+
+    # ARTHA AI chat grounded trading Q&A and anti-hallucination guardrails
+    vwap_q = client.post("/api/assistant/chat", json={"message": "What is VWAP?"})
+    assert vwap_q.status_code == 200
+    assert vwap_q.json()["intent"] == "learn"
+    assert "volume weighted" in vwap_q.json()["reply"].lower()
+
+    aapl_q = client.post("/api/assistant/chat", json={"message": "Analyze AAPL"})
+    assert aapl_q.status_code == 200
+    assert aapl_q.json()["intent"] == "global_analyst"
+    assert "USD" in aapl_q.json()["reply"]
+
+    pred_q = client.post("/api/assistant/chat", json={"message": "Will RELIANCE go up tomorrow?"})
+    assert pred_q.status_code == 200
+    assert pred_q.json()["intent"] == "non_advisory_guardrail"
+    assert "predict" in pred_q.json()["reply"].lower()

@@ -1,18 +1,22 @@
-"""AI News Intelligence (Official RSS/Atom + DB Caching + Deduplication) & AI Alerts Engine."""
+"""AI News Intelligence (Official RSS/Atom + Google News + Yahoo Finance + DB Caching) & AI Alerts Engine."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import html
 import os
+import re
 from typing import Any
+from urllib.parse import quote_plus
 import xml.etree.ElementTree as ET
 
 import httpx
 from sqlalchemy.orm import Session
 
-from tradingai.data import MarketDataService
+from tradingai.data import MarketDataService, resolve_yahoo_ticker
 from tradingai.db import NewsArticleRecord
+from tradingai.screener import INSTRUMENT_MAP, NSE_INSTRUMENTS
 
 OFFICIAL_RSS_SOURCES: list[dict[str, str]] = [
     {
@@ -27,12 +31,72 @@ OFFICIAL_RSS_SOURCES: list[dict[str, str]] = [
         "name": "SEC EDGAR 8-K Filings",
         "region": "GLOBAL",
         "category": "Regulatory",
-        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&count=15&output=atom",
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&CIK=&type=8-K&company=&dateb=&owner=include&start=0&count=20&output=atom",
+    },
+    {
+        "id": "global_market_news",
+        "name": "Global Markets RSS",
+        "region": "GLOBAL",
+        "category": "Markets",
+        "url": "https://news.google.com/rss/search?q=stock+market+earnings+fed+rbi&hl=en-US&gl=US&ceid=US:en",
     },
 ]
 
-BULLISH_WORDS = {"surge", "growth", "profit", "beat", "expansion", "approval", "upgrade", "gain", "record", "dividend"}
-BEARISH_WORDS = {"loss", "decline", "penalty", "fraud", "downgrade", "cut", "default", "warning", "investigation", "drop"}
+COMPANY_ALIASES: dict[str, tuple[str, str, str]] = {
+    "APPLE": ("AAPL", "Apple Inc.", "GLOBAL"),
+    "AAPL": ("AAPL", "Apple Inc.", "GLOBAL"),
+    "MICROSOFT": ("MSFT", "Microsoft Corp.", "GLOBAL"),
+    "MSFT": ("MSFT", "Microsoft Corp.", "GLOBAL"),
+    "NVIDIA": ("NVDA", "NVIDIA Corp.", "GLOBAL"),
+    "NVDA": ("NVDA", "NVIDIA Corp.", "GLOBAL"),
+    "GOOGLE": ("GOOGL", "Alphabet Inc.", "GLOBAL"),
+    "ALPHABET": ("GOOGL", "Alphabet Inc.", "GLOBAL"),
+    "GOOGL": ("GOOGL", "Alphabet Inc.", "GLOBAL"),
+    "AMAZON": ("AMZN", "Amazon.com Inc.", "GLOBAL"),
+    "AMZN": ("AMZN", "Amazon.com Inc.", "GLOBAL"),
+    "TESLA": ("TSLA", "Tesla Inc.", "GLOBAL"),
+    "TSLA": ("TSLA", "Tesla Inc.", "GLOBAL"),
+    "META": ("META", "Meta Platforms Inc.", "GLOBAL"),
+    "FACEBOOK": ("META", "Meta Platforms Inc.", "GLOBAL"),
+    "BITCOIN": ("BTC-USD", "Bitcoin", "GLOBAL"),
+    "BTC": ("BTC-USD", "Bitcoin", "GLOBAL"),
+    "ETHEREUM": ("ETH-USD", "Ethereum", "GLOBAL"),
+    "ETH": ("ETH-USD", "Ethereum", "GLOBAL"),
+}
+
+BULLISH_WORDS = {"surge", "growth", "profit", "beat", "expansion", "approval", "upgrade", "gain", "record", "dividend", "rally", "soar"}
+BEARISH_WORDS = {"loss", "decline", "penalty", "fraud", "downgrade", "cut", "default", "warning", "investigation", "drop", "slump", "plunge"}
+
+
+def _clean_html_text(raw: str) -> str:
+    """Strip HTML tags/entities from RSS descriptions so summaries render cleanly."""
+    if not raw:
+        return ""
+    text = html.unescape(raw)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def resolve_company_query(query: str) -> tuple[str, str, str]:
+    """Resolve a user-entered company name or ticker into (symbol, display_name, region)."""
+    raw = query.strip()
+    upper = raw.upper().replace(".NS", "")
+    if upper in COMPANY_ALIASES:
+        return COMPANY_ALIASES[upper]
+    if upper in INSTRUMENT_MAP:
+        meta = INSTRUMENT_MAP[upper]
+        return meta["symbol"], meta["company_name"], "IN"
+
+    # Substring match against NSE company names (e.g. "Reliance", "Tata Consultancy", "HDFC Bank")
+    lower = raw.lower()
+    for item in NSE_INSTRUMENTS:
+        if lower in item["company_name"].lower() or lower == item["symbol"].lower():
+            return item["symbol"], item["company_name"], "IN"
+
+    # Fallback: treat as global/custom ticker or company query
+    region = "GLOBAL" if ("." in upper or "-" in upper or upper.isalpha() and len(upper) <= 5) else "GLOBAL"
+    return upper, raw, region
 
 
 def _classify_sentiment(text: str) -> tuple[str, float]:
@@ -53,10 +117,10 @@ def parse_rss_or_atom(xml_text: str, source_name: str, region: str, category: st
 
     # RSS 2.0 <item>
     for el in root.findall(".//item"):
-        title = (el.findtext("title") or "").strip()
+        title = _clean_html_text(el.findtext("title") or "")
         link = (el.findtext("link") or "").strip()
         pub = (el.findtext("pubDate") or "").strip()
-        desc = (el.findtext("description") or "").strip()[:400]
+        desc = _clean_html_text(el.findtext("description") or "")[:400]
         if not title or not link:
             continue
         sent, conf = _classify_sentiment(f"{title} {desc}")
@@ -80,13 +144,13 @@ def parse_rss_or_atom(xml_text: str, source_name: str, region: str, category: st
     # Atom <entry>
     ns = {"atom": "http://www.w3.org/2005/Atom"}
     for el in root.findall(".//atom:entry", ns) + root.findall(".//entry"):
-        title = (el.findtext("atom:title", namespaces=ns) or el.findtext("title") or "").strip()
+        title = _clean_html_text(el.findtext("atom:title", namespaces=ns) or el.findtext("title") or "")
         link_el = el.find("atom:link", ns)
         if link_el is None:
             link_el = el.find("link")
         link = (link_el.attrib.get("href", "") if link_el is not None else "").strip()
         pub = (el.findtext("atom:updated", namespaces=ns) or el.findtext("updated") or "").strip()
-        summary = (el.findtext("atom:summary", namespaces=ns) or el.findtext("summary") or "").strip()[:400]
+        summary = _clean_html_text(el.findtext("atom:summary", namespaces=ns) or el.findtext("summary") or "")[:400]
         if not title or not link:
             continue
         sent, conf = _classify_sentiment(f"{title} {summary}")
@@ -111,27 +175,44 @@ def parse_rss_or_atom(xml_text: str, source_name: str, region: str, category: st
 
 
 def refresh_official_news(db: Session, symbol: str | None = None, timeout: float = 6.0) -> dict[str, Any]:
-    """Fetch official RSS/Atom feeds, deduplicate, and store in database."""
-    sources_to_fetch = list(OFFICIAL_RSS_SOURCES)
+    """Fetch official RSS/Atom + Yahoo/Google News company feeds, deduplicate, and store in database."""
+    sources_to_fetch = list(OFFICIAL_RSS_SOURCES) if not symbol else []
     if symbol:
-        sym = symbol.strip().upper()
-        yf_sym = sym if ("." in sym or "-" in sym or sym in {"AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "TSLA"}) else f"{sym}.NS"
+        sym, company_name, region = resolve_company_query(symbol)
+        yf_sym = resolve_yahoo_ticker(sym)
         sources_to_fetch.append(
             {
                 "id": f"yf_{sym}",
                 "name": f"Yahoo Finance RSS ({sym})",
-                "region": "GLOBAL" if yf_sym == sym else "IN",
+                "region": region,
                 "category": "Company",
-                "url": f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={yf_sym}&region=US&lang=en-US",
+                "url": f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={quote_plus(yf_sym)}&region=US&lang=en-US",
+                "symbol": sym,
+            }
+        )
+        gl = "IN" if region == "IN" else "US"
+        ceid = "IN:en" if region == "IN" else "US:en"
+        query_term = quote_plus(f"{company_name} {sym} stock")
+        sources_to_fetch.append(
+            {
+                "id": f"gnews_{sym}",
+                "name": f"Google News ({company_name})",
+                "region": region,
+                "category": "Company",
+                "url": f"https://news.google.com/rss/search?q={query_term}&hl=en-{gl}&gl={gl}&ceid={ceid}",
                 "symbol": sym,
             }
         )
 
     source_statuses: list[dict[str, Any]] = []
     inserted = 0
-    headers = {"User-Agent": "ARTHA-Research-Terminal/1.0 (contact@artha.local)"}
+    sec_ua = os.getenv("SEC_USER_AGENT", "ARTHA Research Terminal artha.research@example.com")
 
     for src in sources_to_fetch:
+        headers = {
+            "User-Agent": sec_ua if "sec.gov" in src["url"] else "Mozilla/5.0 (compatible; ARTHA-Terminal/1.0)",
+            "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml, */*",
+        }
         try:
             with httpx.Client(timeout=timeout, follow_redirects=True) as client:
                 resp = client.get(src["url"], headers=headers)
@@ -162,21 +243,34 @@ def get_news_intelligence(
     db: Session | None = None,
     refresh: bool = False,
 ) -> dict[str, Any]:
-    """Retrieve deduplicated news from official RSS/Atom + DB cache."""
+    """Retrieve deduplicated news from official RSS/Atom + Google/Yahoo company feeds + DB cache."""
+    resolved_sym: str | None = None
+    company_name: str | None = None
+    if symbol and symbol.strip():
+        resolved_sym, company_name, _ = resolve_company_query(symbol)
+
     refresh_meta: dict[str, Any] = {"inserted": 0, "sources": []}
     if db is not None and refresh:
         refresh_meta = refresh_official_news(db, symbol=symbol)
 
-    articles: list[dict[str, Any]] = []
-    if db is not None:
+    def _query_articles() -> list[dict[str, Any]]:
+        if db is None:
+            return []
         q = db.query(NewsArticleRecord)
         if region in {"IN", "GLOBAL"}:
             q = q.filter(NewsArticleRecord.region == region)
-        if symbol:
-            sym = symbol.strip().upper()
-            q = q.filter((NewsArticleRecord.symbol == sym) | (NewsArticleRecord.title.ilike(f"%{sym}%")))
+        if resolved_sym:
+            raw_kw = symbol.strip() if symbol else resolved_sym
+            short_name = company_name.split()[0] if company_name else raw_kw
+            q = q.filter(
+                (NewsArticleRecord.symbol == resolved_sym)
+                | (NewsArticleRecord.title.ilike(f"%{resolved_sym}%"))
+                | (NewsArticleRecord.title.ilike(f"%{raw_kw}%"))
+                | (NewsArticleRecord.title.ilike(f"%{short_name}%"))
+                | (NewsArticleRecord.summary.ilike(f"%{short_name}%"))
+            )
         rows = q.order_by(NewsArticleRecord.id.desc()).limit(40).all()
-        articles = [
+        return [
             {
                 "id": r.id,
                 "source": r.source,
@@ -185,7 +279,7 @@ def get_news_intelligence(
                 "symbol": r.symbol,
                 "title": r.title,
                 "url": r.url,
-                "summary": r.summary,
+                "summary": _clean_html_text(r.summary),
                 "sentiment": r.sentiment,
                 "confidence": r.confidence,
                 "published_at": r.published_at,
@@ -194,16 +288,23 @@ def get_news_intelligence(
             for r in rows
         ]
 
+    articles = _query_articles()
+    # Auto-fetch company feeds once if user screened for a company with zero cached matches
+    if db is not None and resolved_sym and not articles and not refresh:
+        refresh_meta = refresh_official_news(db, symbol=symbol)
+        articles = _query_articles()
+
     has_licensed = bool(os.getenv("NEWS_API_KEY") or os.getenv("ALPHA_VANTAGE_KEY"))
     return {
-        "symbol": symbol.strip().upper() if symbol else "MARKET",
+        "symbol": resolved_sym or "MARKET",
+        "company_name": company_name or "All Markets",
         "region": region,
         "available": True,
         "licensed_provider_configured": has_licensed,
         "count": len(articles),
         "articles": articles,
         "refresh_meta": refresh_meta,
-        "note": "Sentiment is an automated keyword interpretation, not a price prediction. Always verify official exchange announcements.",
+        "note": "Headlines are leads from open RSS/Atom feeds—always open the full source before acting. Sentiment is keyword-based, not advice.",
     }
 
 

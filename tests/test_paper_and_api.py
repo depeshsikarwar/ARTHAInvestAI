@@ -47,3 +47,41 @@ def test_api_compile_and_paper_endpoints() -> None:
     reset = client.post("/api/paper/reset", json={"initial_capital": 100000})
     assert reset.status_code == 200
     assert reset.json()["cash"] == 100000.0
+
+    # Quote + buy with explicit rate & stop-loss price + live P&L
+    q = client.get("/api/paper/quote/TCS")
+    assert q.status_code == 200
+    live_px = q.json()["price"]
+    buy_rate = round(live_px * 0.98, 2)
+    sl_rate = round(buy_rate * 0.95, 2)
+    tp_rate = round(buy_rate * 1.10, 2)
+
+    ord_res = client.post(
+        "/api/paper/order",
+        json={
+            "symbol": "TCS",
+            "side": "BUY",
+            "quantity": 2,
+            "order_type": "LIMIT",
+            "price": buy_rate,
+            "stop_loss_price": sl_rate,
+            "take_profit_price": tp_rate,
+        },
+    )
+    assert ord_res.status_code == 200
+    port = ord_res.json()["portfolio"]
+    assert len(port["positions"]) == 1
+    pos = port["positions"][0]
+    assert pos["avg_price"] == buy_rate
+    assert pos["stop_loss"] == sl_rate
+    assert pos["take_profit"] == tp_rate
+    # Live mark-to-market reflects difference between live market price and buy_rate
+    assert pos["last_price"] == live_px
+    assert pos["unrealized_pnl"] == round((live_px - buy_rate) * 2, 2)
+
+    # Update SL/TP on open position
+    upd = client.put("/api/paper/position/TCS", json={"stop_loss": round(live_px * 0.94, 2)})
+    assert upd.status_code == 200
+    assert upd.json()["positions"][0]["stop_loss"] == round(live_px * 0.94, 2)
+
+    client.post("/api/paper/reset", json={"initial_capital": 100000})

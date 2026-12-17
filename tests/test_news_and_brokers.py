@@ -63,7 +63,24 @@ def test_broker_status_and_paper_order_auto_journal() -> None:
     assert journal.status_code == 200
     assert any(j["symbol"] == "TCS" and "Auto-logged simulated BUY" in j["thesis"] for j in journal.json())
 
-    # News endpoint returns cached articles cleanly
+    # News endpoint returns cached articles cleanly & resolves company names
     news = client.get("/api/intelligence/news?region=ALL")
     assert news.status_code == 200
     assert news.json()["available"] is True
+
+    rel_news = client.get("/api/intelligence/news?symbol=Reliance&refresh=false")
+    assert rel_news.status_code == 200
+    assert rel_news.json()["symbol"] == "RELIANCE"
+    assert rel_news.json()["company_name"] == "Reliance Industries Ltd."
+
+    html_rss = """<rss version="2.0"><channel><item>
+      <title>Test &amp; Co Profit Surge</title>
+      <link>https://example.com/news/1</link>
+      <description>&lt;table&gt;&lt;tr&gt;&lt;td&gt;Clean summary text&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</description>
+    </item></channel></rss>"""
+    cleaned = parse_rss_or_atom(html_rss, "Test RSS", "GLOBAL", "Company", symbol="TEST")
+    assert len(cleaned) == 1
+    assert "<table" not in cleaned[0]["summary"]
+    assert "Clean summary text" in cleaned[0]["summary"]
+
+    client.post("/api/paper/reset", json={"initial_capital": 100000})

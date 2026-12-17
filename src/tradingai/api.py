@@ -115,11 +115,18 @@ class PaperOrderRequest(BaseModel):
     side: Literal["BUY", "SELL"]
     quantity: int = Field(..., ge=1)
     order_type: Literal["MARKET", "LIMIT", "SL"] = "MARKET"
-    price: float | None = None
-    trigger_price: float | None = None
+    price: float | None = Field(default=None, gt=0)
+    trigger_price: float | None = Field(default=None, gt=0)
     stop_loss_pct: float = Field(default=3.0, ge=0.2, le=50.0)
     take_profit_pct: float = Field(default=8.0, ge=0.5, le=200.0)
+    stop_loss_price: float | None = Field(default=None, gt=0)
+    take_profit_price: float | None = Field(default=None, gt=0)
     product_type: Literal["delivery", "intraday"] = "delivery"
+
+
+class PaperPositionUpdateRequest(BaseModel):
+    stop_loss: float | None = Field(default=None, gt=0)
+    take_profit: float | None = Field(default=None, gt=0)
 
 
 class PaperResetRequest(BaseModel):
@@ -217,7 +224,7 @@ def _get_or_create_risk_limits(db: Session, user_id: int) -> tuple[RiskConfigura
     return rec, limits
 
 
-def _paper_summary_from_db(db: Session, acc: PaperAccount) -> dict[str, object]:
+def _paper_summary_from_db(db: Session, acc: PaperAccount, refresh_live: bool = True) -> dict[str, object]:
     positions = db.query(PaperPositionRecord).filter(PaperPositionRecord.account_id == acc.id).all()
     orders = (
         db.query(PaperOrderRecord)
@@ -226,32 +233,61 @@ def _paper_summary_from_db(db: Session, acc: PaperAccount) -> dict[str, object]:
         .limit(50)
         .all()
     )
+    if refresh_live and positions:
+        data_service.prefetch_symbols([p.symbol for p in positions])
+
     holdings_value = 0.0
+    unrealized_total = 0.0
     pos_list = []
+    dirty = False
+    live_hits = 0
     for p in positions:
-        mkt_val = p.quantity * p.last_price
-        unrealized = (p.last_price - p.avg_price) * p.quantity
+        live_px = p.last_price
+        if refresh_live:
+            try:
+                df = data_service.get_ohlcv(p.symbol)
+                if not df.empty:
+                    live_px = round(float(df["close"].iloc[-1]), 2)
+                    if live_px != p.last_price:
+                        p.last_price = live_px
+                        dirty = True
+                if data_service.get_source(p.symbol) == "yahoo_realtime":
+                    live_hits += 1
+            except Exception:
+                live_px = p.last_price
+        mkt_val = p.quantity * live_px
+        cost_val = p.quantity * p.avg_price
+        unrealized = mkt_val - cost_val
+        unrealized_pct = round(((live_px / p.avg_price) - 1.0) * 100.0, 2) if p.avg_price > 0 else 0.0
         holdings_value += mkt_val
+        unrealized_total += unrealized
         pos_list.append(
             {
                 "symbol": p.symbol,
                 "quantity": p.quantity,
                 "avg_price": p.avg_price,
-                "last_price": p.last_price,
+                "last_price": live_px,
                 "stop_loss": p.stop_loss,
                 "take_profit": p.take_profit,
                 "product_type": p.product_type,
+                "cost_basis": round(cost_val, 2),
                 "market_value": round(mkt_val, 2),
                 "unrealized_pnl": round(unrealized, 2),
+                "unrealized_pnl_pct": unrealized_pct,
+                "price_source": "Live Yahoo Finance" if data_service.get_source(p.symbol) == "yahoo_realtime" else "Cached Snapshot",
             }
         )
+    if dirty:
+        db.commit()
+
     total_equity = acc.cash + holdings_value
-    unrealized_total = round(sum((p.last_price - p.avg_price) * p.quantity for p in positions), 2)
+    unrealized_total = round(unrealized_total, 2)
     total_pnl = round(total_equity - acc.initial_capital, 2)
     realized_pnl = round(total_pnl - unrealized_total, 2)
     return {
         "mode": "PAPER_TRADING_ONLY",
         "broker_banner": get_broker_status()["banner"],
+        "market_feed": "Live Online Open-Source Feed (Yahoo Finance)" if live_hits > 0 else "Cached Snapshot",
         "initial_capital": round(acc.initial_capital, 2),
         "cash": round(acc.cash, 2),
         "holdings_value": round(holdings_value, 2),
@@ -415,20 +451,29 @@ async def api_assistant_chat(
 ) -> dict[str, object]:
     acc = _get_or_create_paper_account(db, user.id)
     portfolio = _paper_summary_from_db(db, acc)
-    return await handle_chat_turn(req.message, context=req.context, portfolio_summary=portfolio)
+    return await handle_chat_turn(
+        req.message,
+        context=req.context,
+        portfolio_summary=portfolio,
+        data_service=data_service,
+    )
 
 
 @app.get("/api/market/overview")
 def api_market_overview() -> dict[str, object]:
-    """Return NIFTY 50, SENSEX, and BANK NIFTY overview using verified/cached bars."""
+    """Return NIFTY 50, SENSEX, and BANK NIFTY overview using live Yahoo Finance or cached bars."""
     benchmarks = [
         ("NIFTY50", "NIFTY 50"),
         ("SENSEX", "SENSEX"),
         ("BANKNIFTY", "BANK NIFTY"),
     ]
+    data_service.prefetch_symbols([sym for sym, _ in benchmarks])
     items = []
+    live_hits = 0
     for sym, label in benchmarks:
         df = data_service.get_ohlcv(sym)
+        if data_service.get_source(sym) == "yahoo_realtime":
+            live_hits += 1
         if len(df) >= 2:
             last = float(df["close"].iloc[-1])
             prev = float(df["close"].iloc[-2])
@@ -444,9 +489,11 @@ def api_market_overview() -> dict[str, object]:
                     "summary": f"{label} moved {'up' if chg_pct >= 0 else 'down'} {abs(chg_pct)}% on {as_of}.",
                 }
             )
+    is_live = live_hits > 0
     return {
-        "market_status": "Cached / Demo Historical Snapshot (Live Exchange Feed Off in Phase 1)",
+        "market_status": "Live Online Open-Source Feed (Yahoo Finance)" if is_live else "Cached / Offline Snapshot",
         "is_demo_data": True,
+        "is_realtime": is_live,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "indices": items,
     }
@@ -542,7 +589,10 @@ def api_remove_watchlist(
 @app.get("/api/stocks/{symbol}/profile")
 def api_stock_profile(symbol: str) -> dict[str, object]:
     try:
-        return get_stock_profile(symbol, data_service)
+        profile = get_stock_profile(symbol, data_service)
+        if data_service.get_source(symbol) == "yahoo_realtime" and isinstance(profile.get("price"), dict):
+            profile["price"]["data_freshness"] = "Live Online Open-Source Feed (Yahoo Finance)"
+        return profile
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -550,7 +600,11 @@ def api_stock_profile(symbol: str) -> dict[str, object]:
 @app.get("/api/stocks/{symbol}/chart")
 def api_stock_chart(symbol: str, range: str = "1Y") -> dict[str, object]:
     try:
-        return get_stock_chart(symbol, range, data_service)
+        chart = get_stock_chart(symbol, range, data_service)
+        if data_service.get_source(symbol) == "yahoo_realtime":
+            chart["data_source"] = "Yahoo Finance (Live Online Open-Source Feed)"
+            chart["data_freshness"] = "Real-time / Latest Market Session"
+        return chart
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -1151,6 +1205,52 @@ def api_paper_portfolio(
     return _paper_summary_from_db(db, acc)
 
 
+@app.get("/api/paper/quote/{symbol}")
+def api_paper_quote(symbol: str) -> dict[str, object]:
+    sym = symbol.strip().upper().replace(".NS", "")
+    df = data_service.get_ohlcv(sym)
+    if df.empty:
+        raise HTTPException(status_code=404, detail=f"No quote available for {sym}")
+    last = round(float(df["close"].iloc[-1]), 2)
+    prev = round(float(df["close"].iloc[-2]), 2) if len(df) >= 2 else last
+    chg_pct = round(((last / prev) - 1.0) * 100.0, 2) if prev > 0 else 0.0
+    return {
+        "symbol": sym,
+        "price": last,
+        "change_pct": chg_pct,
+        "as_of": str(df["date"].iloc[-1]),
+        "source": "Live Online Open-Source Feed (Yahoo Finance)" if data_service.get_source(sym) == "yahoo_realtime" else "Cached Snapshot",
+    }
+
+
+@app.put("/api/paper/position/{symbol}")
+def api_update_paper_position(
+    symbol: str,
+    req: PaperPositionUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    acc = _get_or_create_paper_account(db, user.id)
+    sym = symbol.strip().upper().replace(".NS", "")
+    pos = (
+        db.query(PaperPositionRecord)
+        .filter(PaperPositionRecord.account_id == acc.id, PaperPositionRecord.symbol == sym)
+        .first()
+    )
+    if pos is None:
+        raise HTTPException(status_code=404, detail=f"No open paper position for {sym}")
+    if req.stop_loss is not None:
+        if req.stop_loss >= pos.last_price:
+            raise HTTPException(status_code=400, detail=f"Stop-loss (₹{req.stop_loss}) must be below current price (₹{pos.last_price}).")
+        pos.stop_loss = round(float(req.stop_loss), 2)
+    if req.take_profit is not None:
+        if req.take_profit <= pos.last_price:
+            raise HTTPException(status_code=400, detail=f"Target price (₹{req.take_profit}) must be above current price (₹{pos.last_price}).")
+        pos.take_profit = round(float(req.take_profit), 2)
+    db.commit()
+    return _paper_summary_from_db(db, acc)
+
+
 @app.post("/api/paper/order")
 def api_paper_order(
     req: PaperOrderRequest,
@@ -1161,13 +1261,33 @@ def api_paper_order(
     _, limits = _get_or_create_risk_limits(db, user.id)
     sym = req.symbol.strip().upper().replace(".NS", "")
 
+    df = data_service.get_ohlcv(sym)
+    live_market_px = float(df["close"].iloc[-1]) if not df.empty else None
     if req.price and req.price > 0:
         fill_px = float(req.price)
+    elif live_market_px is not None:
+        fill_px = live_market_px
     else:
-        df = data_service.get_ohlcv(sym)
-        if df.empty:
-            raise HTTPException(status_code=400, detail=f"No price data available for {sym}")
-        fill_px = float(df["close"].iloc[-1])
+        raise HTTPException(status_code=400, detail=f"No price data available for {sym}")
+
+    # Resolve Stop-Loss & Take-Profit from explicit prices or percentages
+    eff_sl_pct = req.stop_loss_pct
+    if req.stop_loss_price is not None:
+        if req.side == "BUY" and req.stop_loss_price >= fill_px:
+            raise HTTPException(status_code=400, detail=f"Stop-loss rate (₹{req.stop_loss_price}) must be below buy rate (₹{fill_px:.2f}).")
+        eff_sl_pct = max(0.1, round((abs(fill_px - req.stop_loss_price) / fill_px) * 100.0, 2))
+        stop_loss_val = round(float(req.stop_loss_price), 2)
+    else:
+        stop_loss_val = round(fill_px * (1.0 - eff_sl_pct / 100.0), 2)
+
+    eff_tp_pct = req.take_profit_pct
+    if req.take_profit_price is not None:
+        if req.side == "BUY" and req.take_profit_price <= fill_px:
+            raise HTTPException(status_code=400, detail=f"Target rate (₹{req.take_profit_price}) must be above buy rate (₹{fill_px:.2f}).")
+        eff_tp_pct = max(0.1, round((abs(req.take_profit_price - fill_px) / fill_px) * 100.0, 2))
+        take_profit_val = round(float(req.take_profit_price), 2)
+    else:
+        take_profit_val = round(fill_px * (1.0 + eff_tp_pct / 100.0), 2)
 
     positions = db.query(PaperPositionRecord).filter(PaperPositionRecord.account_id == acc.id).all()
     holdings_val = sum(p.quantity * p.last_price for p in positions)
@@ -1186,8 +1306,8 @@ def api_paper_order(
             side=req.side,
             quantity=req.quantity,
             price=fill_px,
-            stop_loss_pct=req.stop_loss_pct,
-            take_profit_pct=req.take_profit_pct,
+            stop_loss_pct=eff_sl_pct,
+            take_profit_pct=eff_tp_pct,
         ),
         portfolio=PortfolioState(
             total_equity=total_equity,
@@ -1225,6 +1345,7 @@ def api_paper_order(
         .filter(PaperPositionRecord.account_id == acc.id, PaperPositionRecord.symbol == sym)
         .first()
     )
+    mark_px = round(live_market_px if live_market_px is not None else fill_px, 2)
 
     if req.side == "BUY":
         required = req.quantity * fill_px + costs.total
@@ -1239,9 +1360,9 @@ def api_paper_order(
                     symbol=sym,
                     quantity=req.quantity,
                     avg_price=round(fill_px, 2),
-                    last_price=round(fill_px, 2),
-                    stop_loss=round(fill_px * (1.0 - req.stop_loss_pct / 100.0), 2),
-                    take_profit=round(fill_px * (1.0 + req.take_profit_pct / 100.0), 2),
+                    last_price=mark_px,
+                    stop_loss=stop_loss_val,
+                    take_profit=take_profit_val,
                     product_type=req.product_type,
                 )
             )
@@ -1249,14 +1370,16 @@ def api_paper_order(
             total_qty = pos.quantity + req.quantity
             pos.avg_price = round((pos.avg_price * pos.quantity + fill_px * req.quantity) / total_qty, 2)
             pos.quantity = total_qty
-            pos.last_price = round(fill_px, 2)
+            pos.last_price = mark_px
+            pos.stop_loss = stop_loss_val
+            pos.take_profit = take_profit_val
     else:
         if pos is None or pos.quantity < req.quantity:
             db.commit()
             raise HTTPException(status_code=400, detail=f"Insufficient paper holdings in {sym}")
         acc.cash += req.quantity * fill_px - costs.total
         pos.quantity -= req.quantity
-        pos.last_price = round(fill_px, 2)
+        pos.last_price = mark_px
         if pos.quantity == 0:
             db.delete(pos)
 

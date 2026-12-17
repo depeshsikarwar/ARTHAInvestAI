@@ -34,6 +34,13 @@ GLOBAL_UNIVERSES: dict[str, dict[str, Any]] = {
         "timezone": "America/New_York (EST)",
         "symbols": ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "TSLA", "META"],
     },
+    "GLOBAL_MIX": {
+        "label": "Global Leaders (India NSE + US Tech + Crypto + Gold)",
+        "exchange": "GLOBAL",
+        "currency": "MIXED",
+        "timezone": "UTC / IST / EST",
+        "symbols": ["RELIANCE", "TCS", "HDFCBANK", "AAPL", "NVDA", "MSFT", "TSLA", "BTC-USD", "GC=F"],
+    },
     "CRYPTO": {
         "label": "Cryptocurrencies",
         "exchange": "CRYPTO",
@@ -59,6 +66,21 @@ def _compute_vwap(df: pd.DataFrame, window: int = 20) -> pd.Series:
     return tpv / vsum
 
 
+def _symbol_market_meta(sym: str, default_meta: dict[str, Any]) -> tuple[str, str, str]:
+    s = sym.upper()
+    if s in {"AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "TSLA", "META", "AMD", "NFLX", "SPY", "QQQ"}:
+        return "NASDAQ/NYSE", "USD", "America/New_York (EST)"
+    if s.endswith("-USD"):
+        return "CRYPTO", "USD", "UTC"
+    if s.endswith("=X"):
+        return "FX", "FX", "UTC"
+    if s.endswith("=F"):
+        return "COMEX/NYMEX", "USD", "America/New_York (EST)"
+    if default_meta.get("currency") == "MIXED":
+        return "NSE", "INR", "Asia/Kolkata (IST)"
+    return default_meta["exchange"], default_meta["currency"], default_meta["timezone"]
+
+
 def run_ai_scanner(
     data_service: MarketDataService,
     universe_key: str = "NSE_CORE",
@@ -68,15 +90,22 @@ def run_ai_scanner(
     """Scan configured Indian or global universe for technical setups deterministically."""
     u_meta = GLOBAL_UNIVERSES.get(universe_key, GLOBAL_UNIVERSES["NSE_CORE"])
     symbols = [s.strip().upper() for s in custom_symbols if s.strip()] if custom_symbols else u_meta["symbols"]
+    data_service.prefetch_symbols(symbols)
 
     results: list[dict[str, Any]] = []
     unavailable: list[str] = []
+    live_hits = 0
 
     for sym in symbols:
         df = data_service.get_ohlcv(sym)
+        if data_service.get_source(sym) == "yahoo_realtime":
+            live_hits += 1
         if df.empty or len(df) < 30:
             unavailable.append(sym)
             continue
+
+        exch, curr, tz = _symbol_market_meta(sym, u_meta)
+        curr_sym = "$" if curr == "USD" else ("₹" if curr == "INR" else "")
 
         df = df.reset_index(drop=True)
         close = df["close"].astype(float)
@@ -136,14 +165,14 @@ def run_ai_scanner(
 
         if not setups:
             setups.append("NEUTRAL")
-            reasons.append(f"Trading near ₹/{u_meta['currency']} {last_close:.2f} with RSI(14)={rsi14:.1f}.")
+            reasons.append(f"Trading near {curr_sym}{last_close:.2f} with RSI(14)={rsi14:.1f}.")
 
         results.append(
             {
                 "symbol": sym,
-                "exchange": u_meta["exchange"],
-                "currency": u_meta["currency"],
-                "timezone": u_meta["timezone"],
+                "exchange": exch,
+                "currency": curr,
+                "timezone": tz,
                 "latest_price": round(last_close, 2),
                 "pct_change": pct_chg,
                 "rsi_14": round(rsi14, 2),
@@ -165,7 +194,7 @@ def run_ai_scanner(
         "scanned_count": len(symbols),
         "matched_count": len(results),
         "unavailable_symbols": unavailable,
-        "data_freshness": "End-of-day / Cached bars",
+        "data_freshness": "Live Online Open-Source Feed (Yahoo Finance)" if live_hits > 0 else "End-of-day / Cached bars",
         "ran_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "results": results,
     }

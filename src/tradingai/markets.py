@@ -47,11 +47,15 @@ def get_market_movers(
         target_symbols = [item["symbol"] for item in NSE_INSTRUMENTS]
 
     lookback = _lookback_bars(timeframe)
+    data_service.prefetch_symbols(target_symbols)
     movers: list[dict[str, Any]] = []
     unavailable_count = 0
+    live_hits = 0
 
     for sym in target_symbols:
         df = data_service.get_ohlcv(sym)
+        if data_service.get_source(sym) == "yahoo_realtime":
+            live_hits += 1
         if df.empty or len(df) <= lookback:
             unavailable_count += 1
             continue
@@ -95,9 +99,10 @@ def get_market_movers(
     else:
         movers.sort(key=lambda x: x["pct_change"], reverse=(direction == "gainers"))
 
+    is_live = live_hits > 0
     disclaimer = (
         "Ranking depends on the selected market universe and time period. "
-        "Data reflects end-of-day / cached bars."
+        + ("Quotes sourced from Yahoo Finance open-source feed." if is_live else "Data reflects end-of-day / cached bars.")
     )
     if direction == "losers":
         disclaimer += " Declining stocks are not guaranteed investment opportunities."
@@ -109,7 +114,7 @@ def get_market_movers(
         "sort_by": sort_by,
         "count": len(movers),
         "unavailable_count": unavailable_count,
-        "data_freshness": "End-of-day / Cached bars (Phase 1)",
+        "data_freshness": "Live Online Open-Source Feed (Yahoo Finance)" if is_live else "End-of-day / Cached bars",
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "disclaimer": disclaimer,
         "items": movers,
@@ -118,14 +123,20 @@ def get_market_movers(
 
 def get_market_dashboard(data_service: MarketDataService) -> dict[str, Any]:
     """Compute Market Overview: indices, market breadth, and sector performance."""
+    all_symbols = [idx["symbol"] for idx in INDEX_LIST] + [item["symbol"] for item in NSE_INSTRUMENTS]
+    data_service.prefetch_symbols(all_symbols)
+
     indices_data = []
+    live_hits = 0
     for idx in INDEX_LIST:
         df = data_service.get_ohlcv(idx["symbol"])
+        if data_service.get_source(idx["symbol"]) == "yahoo_realtime":
+            live_hits += 1
         if len(df) >= 2:
             last = float(df["close"].iloc[-1])
             prev = float(df["close"].iloc[-2])
             chg_pct = round(((last / prev) - 1.0) * 100.0, 2)
-            bars = df.tail(30)[["date", "close"]].to_dict(orient="records")
+            bars = df.tail(90)[["date", "close"]].to_dict(orient="records")
             indices_data.append(
                 {
                     **idx,
@@ -144,6 +155,8 @@ def get_market_dashboard(data_service: MarketDataService) -> dict[str, Any]:
 
     for item in NSE_INSTRUMENTS:
         df = data_service.get_ohlcv(item["symbol"])
+        if data_service.get_source(item["symbol"]) == "yahoo_realtime":
+            live_hits += 1
         if len(df) < 2:
             continue
         last = float(df["close"].iloc[-1])
@@ -166,9 +179,11 @@ def get_market_dashboard(data_service: MarketDataService) -> dict[str, Any]:
         for sec, vals in sorted(sector_buckets.items())
     ]
 
+    is_live = live_hits > 0
     return {
-        "market_status": "Cached / Demo Snapshot (Live Exchange Feed Off in Phase 1)",
+        "market_status": "Live Online Open-Source Feed (Yahoo Finance)" if is_live else "Cached / Offline Snapshot",
         "is_demo_data": True,
+        "is_realtime": is_live,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "indices": indices_data,
         "breadth": {
